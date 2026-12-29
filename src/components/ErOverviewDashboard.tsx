@@ -1032,7 +1032,7 @@ export function ErOverviewDashboard({
           <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
             <span className="inline-flex items-center gap-1.5 font-semibold">
               <Phone className="w-3.5 h-3.5 text-sky-300" />
-              โรงพยาบาลบุรีรัมย์ โทร. 044-611-000
+              โรงพยาบาลบุรีรัมย์ โทร. 044-615-001 ต่อ 4112
             </span>
             <span className="text-sky-300/70 hidden sm:inline">·</span>
             <span className="text-sky-100">ER Buriram Hospital</span>

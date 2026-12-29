@@ -1,0 +1,364 @@
+import { useState } from 'react';
+import {
+  ClipboardList,
+  FileSpreadsheet,
+  History,
+  LayoutDashboard,
+  LogOut,
+  Menu,
+  Plus,
+  Settings,
+  Table2,
+  X,
+} from 'lucide-react';
+import { AuthProvider, useAuth } from './context/AuthContext';
+import { ErrorBoundary } from './components/ErrorBoundary';
+import { SignInGate } from './components/SignInGate';
+import { ErOverviewDashboard } from './components/ErOverviewDashboard';
+import { Form1ShiftTableView } from './components/Form1ShiftTableView';
+import { Form2SummaryTableView } from './components/Form2SummaryTableView';
+import { PatientCasesLogView } from './components/PatientCasesLogView';
+import { Ny2569ComparisonView } from './components/Ny2569ComparisonView';
+import { ProfileSettingsView } from './components/ProfileSettingsView';
+import { ShiftEditModal } from './components/ShiftEditModal';
+import { PatientCaseModal } from './components/PatientCaseModal';
+import { useErCampaignData } from './hooks/useErCampaignData';
+import { HOSPITAL_LOGO_URL } from './lib/assets';
+import {
+  createEmptyShiftCounts,
+  getErDateCodeForDay,
+  getShiftId,
+  ShiftCode,
+} from './types/erReport';
+
+type ActiveTab = 'overview' | 'form1' | 'form2' | 'ny2569' | 'cases' | 'settings';
+
+const NAV_ITEMS: Array<{ id: ActiveTab; label: string; icon: typeof LayoutDashboard }> = [
+  { id: 'overview', label: 'ภาพรวมและกราฟ', icon: LayoutDashboard },
+  { id: 'form1', label: 'ตารางที่ 1 (รายเวร ด/ช/บ)', icon: Table2 },
+  { id: 'form2', label: 'ตารางที่ 2 (สรุป รพ.บุรีรัมย์)', icon: FileSpreadsheet },
+  { id: 'ny2569', label: 'ข้อมูลปี 2569 / เปรียบเทียบ', icon: History },
+  { id: 'cases', label: 'ทะเบียนรายเคส (+1)', icon: ClipboardList },
+  { id: 'settings', label: 'ตั้งค่าและจัดการข้อมูล', icon: Settings },
+];
+
+const TAB_BREADCRUMB: Record<ActiveTab, string> = {
+  overview: 'ภาพรวมผู้ป่วยอุบัติเหตุจราจร',
+  form1: 'ตารางที่ 1 · ตารางสรุปผู้ป่วยรายเวร (ด/ช/บ)',
+  form2: 'ตารางที่ 2 · ตารางสรุปยอด รพ.บุรีรัมย์',
+  ny2569: 'ข้อมูลปีใหม่ 2569 และเปรียบเทียบปี 2570',
+  cases: 'ทะเบียนบันทึกรายเคสผู้ป่วย',
+  settings: 'ตั้งค่าเจ้าหน้าที่และชุดข้อมูล',
+};
+
+function WorkspaceApp() {
+  const { user, profile, authReady, isAdmin, signingIn, authError, signIn, signOut, saveProfile } =
+    useAuth();
+
+  const [activeTab, setActiveTab] = useState<ActiveTab>('overview');
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [caseModalOpen, setCaseModalOpen] = useState(false);
+
+  const [editingShift, setEditingShift] = useState<{ day: number; shiftCode: ShiftCode } | null>(
+    null,
+  );
+  const [toastMessage, setToastMessage] = useState<string | null>(null);
+
+  const showToast = (msg: string) => {
+    setToastMessage(msg);
+    setTimeout(() => {
+      setToastMessage((prev) => (prev === msg ? null : prev));
+    }, 3200);
+  };
+
+  const {
+    shifts,
+    shiftMap,
+    cases,
+    summaryNote,
+    loading,
+    clearing,
+    saveShiftReport,
+    addPatientCase,
+    deletePatientCase,
+    saveSummaryRemarks,
+    clearAll2570Data,
+  } = useErCampaignData(authReady, user?.uid, Boolean(user?.emailVerified), profile);
+
+  if (!authReady) {
+    return (
+      <div className="min-h-screen bg-slate-50 flex items-center justify-center p-6">
+        <div className="text-center space-y-2">
+          <div className="w-8 h-8 border-2 border-slate-200 border-t-blue-700 rounded-full animate-spin mx-auto" />
+          <p className="text-sm text-slate-600">กำลังเชื่อมต่อระบบรายงานผู้ป่วยอุบัติเหตุจราจร ปีใหม่ 2570...</p>
+        </div>
+      </div>
+    );
+  }
+
+  if (!user) {
+    return <SignInGate onSignIn={signIn} signingIn={signingIn} error={authError} />;
+  }
+
+  const editingShiftInitialCounts = editingShift
+    ? shiftMap.get(getShiftId(getErDateCodeForDay(editingShift.day), editingShift.shiftCode)) ||
+      createEmptyShiftCounts()
+    : createEmptyShiftCounts();
+
+  return (
+    <div className="min-h-screen bg-slate-50 flex">
+      {/* Desktop Sidebar */}
+      <aside className="hidden lg:flex lg:flex-col lg:w-64 lg:fixed lg:inset-y-0 bg-white border-r border-slate-200 no-print">
+        <div className="py-4 px-3 flex items-center justify-center border-b border-slate-200">
+          <img
+            src={HOSPITAL_LOGO_URL}
+            alt="โรงพยาบาลบุรีรัมย์ Buriram Hospital"
+            className="h-14 w-full object-contain"
+          />
+        </div>
+
+        <nav className="flex-1 px-3 py-5 space-y-1" aria-label="เมนูหลัก">
+          {NAV_ITEMS.map((item) => {
+            const Icon = item.icon;
+            const active = activeTab === item.id;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => setActiveTab(item.id)}
+                className={`w-full flex items-center gap-3 px-3 py-2.5 text-sm font-medium rounded-lg transition-colors whitespace-nowrap cursor-pointer ${
+                  active
+                    ? 'bg-slate-900 text-white'
+                    : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
+                }`}
+              >
+                <Icon className="w-4 h-4 shrink-0" />
+                <span className="truncate">{item.label}</span>
+              </button>
+            );
+          })}
+        </nav>
+
+        <div className="p-4 border-t border-slate-200 space-y-3">
+          <div className="px-2">
+            <p className="text-sm font-semibold text-slate-900 truncate">
+              {profile?.displayName || user.displayName || 'เจ้าหน้าที่ห้องฉุกเฉิน'}
+            </p>
+            <p className="text-xs text-slate-500 truncate mt-0.5">
+              {profile?.agency || 'งานผู้ป่วยอุบัติเหตุและฉุกเฉิน รพ.บุรีรัมย์'}
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={signOut}
+            className="w-full flex items-center justify-center gap-2 px-3 py-2 text-xs font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-lg transition-colors whitespace-nowrap cursor-pointer"
+          >
+            <LogOut className="w-3.5 h-3.5" />
+            ออกจากระบบ
+          </button>
+        </div>
+      </aside>
+
+      {/* Mobile Drawer */}
+      {mobileMenuOpen && (
+        <div className="fixed inset-0 z-50 lg:hidden flex no-print">
+          <div
+            className="fixed inset-0 bg-slate-900/40"
+            onClick={() => setMobileMenuOpen(false)}
+          />
+          <div className="relative w-64 max-w-[80vw] bg-white h-full flex flex-col border-r border-slate-200">
+            <div className="py-3.5 px-3 flex items-center justify-between gap-2 border-b border-slate-200">
+              <img
+                src={HOSPITAL_LOGO_URL}
+                alt="โรงพยาบาลบุรีรัมย์ Buriram Hospital"
+                className="h-12 w-auto max-w-[205px] object-contain"
+              />
+              <button
+                type="button"
+                onClick={() => setMobileMenuOpen(false)}
+                aria-label="ปิดเมนู"
+                className="p-1.5 text-slate-500 hover:text-slate-800 rounded-md"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            <nav className="flex-1 px-3 py-4 space-y-1">
+              {NAV_ITEMS.map((item) => {
+                const Icon = item.icon;
+                const active = activeTab === item.id;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => {
+                      setActiveTab(item.id);
+                      setMobileMenuOpen(false);
+                    }}
+                    className={`w-full flex items-center gap-3 px-3 py-2.5 text-sm font-medium rounded-lg whitespace-nowrap ${
+                      active
+                        ? 'bg-slate-900 text-white'
+                        : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
+                    }`}
+                  >
+                    <Icon className="w-4 h-4 shrink-0" />
+                    <span className="truncate">{item.label}</span>
+                  </button>
+                );
+              })}
+            </nav>
+            <div className="p-4 border-t border-slate-200">
+              <button
+                type="button"
+                onClick={signOut}
+                className="w-full flex items-center justify-center gap-2 px-3 py-2 text-xs font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-lg"
+              >
+                <LogOut className="w-3.5 h-3.5" />
+                ออกจากระบบ
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Main Content */}
+      <div className="flex-1 lg:pl-64 flex flex-col min-w-0">
+        <header className="sticky top-0 z-30 min-h-16 py-2.5 bg-white border-b border-slate-200 px-4 sm:px-6 lg:px-8 flex items-center justify-between gap-4 no-print">
+          <div className="flex items-center gap-3 min-w-0">
+            <button
+              type="button"
+              onClick={() => setMobileMenuOpen(true)}
+              aria-label="เปิดเมนูนำทาง"
+              className="lg:hidden p-2 -ml-2 text-slate-600 hover:text-slate-900 rounded-lg shrink-0"
+            >
+              <Menu className="w-5 h-5" />
+            </button>
+            <div className="min-w-0">
+              <div className="text-lg sm:text-xl lg:text-2xl font-extrabold tracking-tight text-slate-900 leading-tight truncate">
+                ศูนย์รายงานข้อมูลเทศกาลปีใหม่ 2570
+              </div>
+              <p className="text-xs text-slate-500 truncate mt-0.5">
+                {TAB_BREADCRUMB[activeTab]}
+              </p>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => setCaseModalOpen(true)}
+            className="inline-flex items-center gap-2 px-4 py-2 text-sm font-medium text-white bg-blue-700 hover:bg-blue-800 rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+          >
+            <Plus className="w-4 h-4" />
+            <span>บันทึกผู้ป่วย (+1 ราย)</span>
+          </button>
+        </header>
+
+        {toastMessage && (
+          <div className="fixed bottom-5 right-5 z-50 bg-slate-900 text-white text-sm px-4 py-3 rounded-lg shadow-lg no-print">
+            {toastMessage}
+          </div>
+        )}
+
+        <main className="flex-1 p-4 sm:p-6 lg:p-8 max-w-[1600px] w-full mx-auto print:p-0 print:max-w-none">
+          {activeTab === 'overview' && (
+            <ErOverviewDashboard
+              shifts={shifts}
+              shiftMap={shiftMap}
+              cases={cases}
+              loading={loading}
+              onOpenNewCase={() => setCaseModalOpen(true)}
+              onNavigateTab={(tab) => setActiveTab(tab)}
+            />
+          )}
+
+          {activeTab === 'form1' && (
+            <Form1ShiftTableView
+              shiftMap={shiftMap}
+              loading={loading}
+              onEditShift={(day, shiftCode) => setEditingShift({ day, shiftCode })}
+              onOpenNewCase={() => setCaseModalOpen(true)}
+            />
+          )}
+
+          {activeTab === 'form2' && (
+            <Form2SummaryTableView
+              shiftMap={shiftMap}
+              summaryNote={summaryNote}
+              loading={loading}
+              onSaveRemarks={async (remarks) => {
+                await saveSummaryRemarks(remarks);
+                showToast('บันทึกหมายเหตุตารางสรุปยอดแล้ว');
+              }}
+            />
+          )}
+
+          {activeTab === 'ny2569' && (
+            <Ny2569ComparisonView shifts2570={shifts} shiftMap2570={shiftMap} />
+          )}
+
+          {activeTab === 'cases' && (
+            <PatientCasesLogView
+              cases={cases}
+              currentUid={user.uid}
+              isAdmin={isAdmin}
+              loading={loading}
+              onOpenNewCase={() => setCaseModalOpen(true)}
+              onDeleteCase={async (item) => {
+                await deletePatientCase(item);
+                showToast('ลบเคสและปรับยอดในตารางทั้ง 2 เรียบร้อยแล้ว');
+              }}
+            />
+          )}
+
+          {activeTab === 'settings' && (
+            <ProfileSettingsView
+              profile={profile}
+              email={user.email}
+              isAdmin={isAdmin}
+              shiftsCount={shifts.length}
+              casesCount={cases.length}
+              hasSummaryRemarks={Boolean(summaryNote?.remarks?.trim())}
+              clearing={clearing}
+              onSaveProfile={saveProfile}
+              onClearAllData={async () => {
+                await clearAll2570Data(isAdmin);
+                showToast('ล้างข้อมูลรอบเทศกาลปีใหม่ 2570 ทั้งหมดเรียบร้อยแล้ว');
+              }}
+            />
+          )}
+        </main>
+      </div>
+
+      {/* Modals */}
+      <PatientCaseModal
+        open={caseModalOpen}
+        onClose={() => setCaseModalOpen(false)}
+        onSubmit={async (data) => {
+          await addPatientCase(data);
+          showToast('บันทึกผู้ป่วยและอัปเดตตารางที่ 1 และตารางที่ 2 แล้ว');
+        }}
+      />
+
+      <ShiftEditModal
+        open={Boolean(editingShift)}
+        campaignDay={editingShift?.day ?? 1}
+        shiftCode={editingShift?.shiftCode ?? 'D'}
+        initialCounts={editingShiftInitialCounts}
+        onClose={() => setEditingShift(null)}
+        onSave={async (day, shiftCode, counts) => {
+          await saveShiftReport(day, shiftCode, counts);
+          showToast('บันทึกยอดประจำเวรและคำนวณตารางสรุปใหม่แล้ว');
+        }}
+      />
+    </div>
+  );
+}
+
+export default function App() {
+  return (
+    <ErrorBoundary>
+      <AuthProvider>
+        <WorkspaceApp />
+      </AuthProvider>
+    </ErrorBoundary>
+  );
+}

@@ -1,0 +1,332 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global Safety Net (Default Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Primitive Helpers ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isVerifiedUser() && (
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid)) ||
+        request.auth.token.email == 'ifree4guy@gmail.com'
+      );
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isCount(val) {
+      return val is int && val >= 0 && val <= 999;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidRegion(region) {
+      return region in [
+        'เหนือ',
+        'ตะวันออกเฉียงเหนือ',
+        'กลาง',
+        'ตะวันออก',
+        'ตะวันตก',
+        'ใต้',
+        'กรุงเทพมหานคร'
+      ];
+    }
+
+    // --- Validation Blueprints ---
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll([
+          'uid', 'displayName', 'email', 'agency', 'province', 'region', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'uid', 'displayName', 'email', 'agency', 'province', 'region', 'createdAt', 'updatedAt'
+        ]) &&
+        data.uid is string && data.uid == userId && isValidId(data.uid) &&
+        data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 100 &&
+        data.email is string && data.email.size() >= 3 && data.email.size() <= 150 &&
+        data.agency is string && data.agency.size() >= 1 && data.agency.size() <= 120 &&
+        data.province is string && data.province.size() >= 2 && data.province.size() <= 80 &&
+        isValidRegion(data.region) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidErShiftReport(data, shiftId) {
+      return data.keys().hasAll([
+          'shiftId', 'campaignDay', 'reportDate', 'shiftCode',
+          'injuredMale', 'injuredFemale', 'deadMale', 'deadFemale',
+          'mueangInjuredMale', 'mueangInjuredFemale', 'mueangDeadMale', 'mueangDeadFemale',
+          'admitMueangMale', 'admitMueangFemale', 'dcMueangMale', 'dcMueangFemale',
+          'referMale', 'referFemale', 'referAdmit', 'referDc', 'referDead',
+          'vehiclePedestrian', 'vehicleBicycle', 'vehicleMC', 'vehicleCar', 'vehiclePickup', 'vehicleOther',
+          'measureNone', 'measureHelmet', 'measureBelt', 'measureUnknown',
+          'alcoholYes', 'alcoholNo', 'alcoholUnknown',
+          'visibility', 'updatedByName', 'updatedByUid', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'shiftId', 'campaignDay', 'reportDate', 'shiftCode',
+          'injuredMale', 'injuredFemale', 'deadMale', 'deadFemale',
+          'mueangInjuredMale', 'mueangInjuredFemale', 'mueangDeadMale', 'mueangDeadFemale',
+          'admitMueangMale', 'admitMueangFemale', 'dcMueangMale', 'dcMueangFemale',
+          'referMale', 'referFemale', 'referAdmit', 'referDc', 'referDead',
+          'vehiclePedestrian', 'vehicleBicycle', 'vehicleMC', 'vehicleCar', 'vehiclePickup', 'vehicleOther',
+          'measureNone', 'measureHelmet', 'measureBelt', 'measureUnknown',
+          'alcoholYes', 'alcoholNo', 'alcoholUnknown',
+          'visibility', 'updatedByName', 'updatedByUid', 'createdAt', 'updatedAt'
+        ]) &&
+        data.shiftId is string && data.shiftId == shiftId &&
+        data.shiftId.size() == 12 &&
+        data.shiftId.matches('^25(69|70)-(12|01)-[0-3][0-9]_(D|M|A)$') &&
+        data.campaignDay is int && data.campaignDay >= 1 && data.campaignDay <= 7 &&
+        data.reportDate is string && data.reportDate.size() == 10 &&
+        data.reportDate.matches('^25(69|70)-(12|01)-[0-3][0-9]$') &&
+        data.shiftCode in ['D', 'M', 'A'] &&
+        isCount(data.injuredMale) && isCount(data.injuredFemale) &&
+        isCount(data.deadMale) && isCount(data.deadFemale) &&
+        isCount(data.mueangInjuredMale) && isCount(data.mueangInjuredFemale) &&
+        isCount(data.mueangDeadMale) && isCount(data.mueangDeadFemale) &&
+        isCount(data.admitMueangMale) && isCount(data.admitMueangFemale) &&
+        isCount(data.dcMueangMale) && isCount(data.dcMueangFemale) &&
+        isCount(data.referMale) && isCount(data.referFemale) &&
+        isCount(data.referAdmit) && isCount(data.referDc) && isCount(data.referDead) &&
+        isCount(data.vehiclePedestrian) && isCount(data.vehicleBicycle) &&
+        isCount(data.vehicleMC) && isCount(data.vehicleCar) &&
+        isCount(data.vehiclePickup) && isCount(data.vehicleOther) &&
+        isCount(data.measureNone) && isCount(data.measureHelmet) &&
+        isCount(data.measureBelt) && isCount(data.measureUnknown) &&
+        isCount(data.alcoholYes) && isCount(data.alcoholNo) && isCount(data.alcoholUnknown) &&
+        data.visibility == 'agency' &&
+        data.updatedByName is string && data.updatedByName.size() >= 1 && data.updatedByName.size() <= 100 &&
+        data.updatedByUid is string && isValidId(data.updatedByUid) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidErPatientCase(data) {
+      return data.keys().hasAll([
+          'caseCode', 'campaignDay', 'reportDate', 'shiftCode', 'gender',
+          'origin', 'outcome', 'vehicle', 'safetyMeasure', 'alcohol',
+          'note', 'visibility', 'reporterName', 'reporterUid', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'caseCode', 'campaignDay', 'reportDate', 'shiftCode', 'gender',
+          'origin', 'outcome', 'vehicle', 'safetyMeasure', 'alcohol',
+          'transportChannel', 'timeSlot', 'triageLevel',
+          'note', 'visibility', 'reporterName', 'reporterUid', 'createdAt', 'updatedAt'
+        ]) &&
+        data.caseCode is string && data.caseCode.size() >= 4 && data.caseCode.size() <= 32 &&
+        data.caseCode.matches('^ER70-[A-Z0-9\\-]+$') &&
+        data.campaignDay is int && data.campaignDay >= 1 && data.campaignDay <= 7 &&
+        data.reportDate is string && data.reportDate.size() == 10 &&
+        data.reportDate.matches('^25(69|70)-(12|01)-[0-3][0-9]$') &&
+        data.shiftCode in ['D', 'M', 'A'] &&
+        data.gender in ['M', 'F'] &&
+        data.origin in ['mueang', 'refer'] &&
+        data.outcome in ['admit', 'dc', 'dead'] &&
+        data.vehicle in ['pedestrian', 'bicycle', 'mc', 'car', 'pickup', 'other'] &&
+        data.safetyMeasure in ['none', 'helmet', 'belt', 'unknown'] &&
+        data.alcohol in ['yes', 'no', 'unknown'] &&
+        (!('transportChannel' in data) || data.transportChannel in ['ems', 'rescue', 'self', 'refer']) &&
+        (!('timeSlot' in data) || data.timeSlot in ['00_06', '06_12', '12_18', '18_24']) &&
+        (!('triageLevel' in data) || data.triageLevel in ['critical', 'emergency', 'urgent', 'non_urgent']) &&
+        data.note is string && data.note.size() <= 300 &&
+        data.visibility == 'agency' &&
+        data.reporterName is string && data.reporterName.size() >= 1 && data.reporterName.size() <= 100 &&
+        data.reporterUid is string && isValidId(data.reporterUid) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidErSummaryNote(data, noteId) {
+      return data.keys().hasAll([
+          'noteId', 'remarks', 'visibility', 'updatedByName', 'updatedByUid', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'noteId', 'remarks', 'visibility', 'updatedByName', 'updatedByUid', 'createdAt', 'updatedAt'
+        ]) &&
+        data.noteId is string && data.noteId == noteId && isValidId(data.noteId) &&
+        data.remarks is string && data.remarks.size() <= 1000 &&
+        data.visibility == 'agency' &&
+        data.updatedByName is string && data.updatedByName.size() >= 1 && data.updatedByName.size() <= 100 &&
+        data.updatedByUid is string && isValidId(data.updatedByUid) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    // --- Collection: /users/{userId} (PII strictly isolated) ---
+    match /users/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isVerifiedUser() &&
+        isValidId(userId) &&
+        isOwner(userId) &&
+        isValidUserProfile(incoming(), userId) &&
+        incoming().email == request.auth.token.email &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser() &&
+        isValidId(userId) &&
+        isValidUserProfile(incoming(), userId) &&
+        incoming().uid == existing().uid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          isAdmin() ||
+          (
+            isOwner(userId) &&
+            incoming().email == existing().email &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'displayName', 'agency', 'province', 'region', 'updatedAt'
+            ])
+          )
+        );
+      allow delete: if isAdmin() && isValidId(userId);
+    }
+
+    // --- Collection: /admins/{userId} ---
+    match /admins/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list, create, update, delete: if false;
+    }
+
+    // --- Collection: /erShiftReports/{shiftId} ---
+    match /erShiftReports/{shiftId} {
+      allow get: if isSignedIn() && isValidId(shiftId) && (
+        existing().updatedByUid == request.auth.uid ||
+        (isVerifiedUser() && existing().visibility == 'agency') ||
+        isAdmin()
+      );
+      allow list: if isSignedIn() && (
+        existing().updatedByUid == request.auth.uid ||
+        (isVerifiedUser() && existing().visibility == 'agency') ||
+        isAdmin()
+      );
+      allow create: if isVerifiedUser() &&
+        isValidId(shiftId) &&
+        isValidErShiftReport(incoming(), shiftId) &&
+        incoming().updatedByUid == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser() &&
+        isValidId(shiftId) &&
+        isValidErShiftReport(incoming(), shiftId) &&
+        incoming().shiftId == existing().shiftId &&
+        incoming().campaignDay == existing().campaignDay &&
+        incoming().reportDate == existing().reportDate &&
+        incoming().shiftCode == existing().shiftCode &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().updatedByUid == request.auth.uid && (
+          isAdmin() ||
+          (
+            existing().visibility == 'agency' &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'injuredMale', 'injuredFemale', 'deadMale', 'deadFemale',
+              'mueangInjuredMale', 'mueangInjuredFemale', 'mueangDeadMale', 'mueangDeadFemale',
+              'admitMueangMale', 'admitMueangFemale', 'dcMueangMale', 'dcMueangFemale',
+              'referMale', 'referFemale', 'referAdmit', 'referDc', 'referDead',
+              'vehiclePedestrian', 'vehicleBicycle', 'vehicleMC', 'vehicleCar', 'vehiclePickup', 'vehicleOther',
+              'measureNone', 'measureHelmet', 'measureBelt', 'measureUnknown',
+              'alcoholYes', 'alcoholNo', 'alcoholUnknown',
+              'updatedByName', 'updatedByUid', 'updatedAt'
+            ])
+          )
+        );
+      allow delete: if isAdmin() && isValidId(shiftId);
+    }
+
+    // --- Collection: /erPatientCases/{caseId} ---
+    match /erPatientCases/{caseId} {
+      allow get: if isSignedIn() && isValidId(caseId) && (
+        existing().reporterUid == request.auth.uid ||
+        (isVerifiedUser() && existing().visibility == 'agency') ||
+        isAdmin()
+      );
+      allow list: if isSignedIn() && (
+        existing().reporterUid == request.auth.uid ||
+        (isVerifiedUser() && existing().visibility == 'agency') ||
+        isAdmin()
+      );
+      allow create: if isVerifiedUser() &&
+        isValidId(caseId) &&
+        isValidErPatientCase(incoming()) &&
+        incoming().reporterUid == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser() &&
+        isValidId(caseId) &&
+        isValidErPatientCase(incoming()) &&
+        incoming().caseCode == existing().caseCode &&
+        incoming().reporterUid == existing().reporterUid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          isAdmin() ||
+          (
+            existing().reporterUid == request.auth.uid &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'note', 'updatedAt'
+            ])
+          )
+        );
+      allow delete: if isVerifiedUser() && isValidId(caseId) && (
+        isAdmin() || existing().reporterUid == request.auth.uid
+      );
+    }
+
+    // --- Collection: /erSummaryNotes/{noteId} ---
+    match /erSummaryNotes/{noteId} {
+      allow get: if isSignedIn() && isValidId(noteId) && (
+        existing().updatedByUid == request.auth.uid ||
+        (isVerifiedUser() && existing().visibility == 'agency') ||
+        isAdmin()
+      );
+      allow list: if isSignedIn() && (
+        existing().updatedByUid == request.auth.uid ||
+        (isVerifiedUser() && existing().visibility == 'agency') ||
+        isAdmin()
+      );
+      allow create: if isVerifiedUser() &&
+        isValidId(noteId) &&
+        isValidErSummaryNote(incoming(), noteId) &&
+        incoming().updatedByUid == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser() &&
+        isValidId(noteId) &&
+        isValidErSummaryNote(incoming(), noteId) &&
+        incoming().noteId == existing().noteId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().updatedByUid == request.auth.uid && (
+          isAdmin() ||
+          (
+            existing().visibility == 'agency' &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'remarks', 'updatedByName', 'updatedByUid', 'updatedAt'
+            ])
+          )
+        );
+      allow delete: if isAdmin() && isValidId(noteId);
+    }
+  }
+}

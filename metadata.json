@@ -1,0 +1,6 @@
+{
+  "name": "ศูนย์รายงานข้อมูลเทศกาลปีใหม่ 2570",
+  "description": "แพลตฟอร์มรายงาน ติดตาม และวิเคราะห์ข้อมูลสถานการณ์อุบัติเหตุ จุดตรวจ และบริการประชาชน ช่วงเทศกาลปีใหม่ พ.ศ. 2570 แบบเรียลไทม์",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

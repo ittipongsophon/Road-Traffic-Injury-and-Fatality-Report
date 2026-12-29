@@ -1,0 +1,294 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "ER officer profile for Buriram Hospital New Year 2570 traffic accident reporting.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "maxLength": 128,
+          "minLength": 1,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "minLength": 3,
+          "maxLength": 150
+        },
+        "agency": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "province": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "region": {
+          "type": "string",
+          "enum": ["เหนือ", "ตะวันออกเฉียงเหนือ", "กลาง", "ตะวันออก", "ตะวันตก", "ใต้", "กรุงเทพมหานคร"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "displayName", "email", "agency", "province", "region", "createdAt", "updatedAt"]
+    },
+    "ErShiftReport": {
+      "title": "ErShiftReport",
+      "description": "Shift-level ER traffic accident patient summary matching Form 1 (7 days x 3 shifts: D/M/A).",
+      "type": "object",
+      "properties": {
+        "shiftId": {
+          "type": "string",
+          "minLength": 12,
+          "maxLength": 12,
+          "pattern": "^25(69|70)-(12|01)-[0-3][0-9]_(D|M|A)$"
+        },
+        "campaignDay": {
+          "type": "integer"
+        },
+        "reportDate": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^25(69|70)-(12|01)-[0-3][0-9]$"
+        },
+        "shiftCode": {
+          "type": "string",
+          "enum": ["D", "M", "A"]
+        },
+        "injuredMale": { "type": "integer" },
+        "injuredFemale": { "type": "integer" },
+        "deadMale": { "type": "integer" },
+        "deadFemale": { "type": "integer" },
+        "mueangInjuredMale": { "type": "integer" },
+        "mueangInjuredFemale": { "type": "integer" },
+        "mueangDeadMale": { "type": "integer" },
+        "mueangDeadFemale": { "type": "integer" },
+        "admitMueangMale": { "type": "integer" },
+        "admitMueangFemale": { "type": "integer" },
+        "dcMueangMale": { "type": "integer" },
+        "dcMueangFemale": { "type": "integer" },
+        "referMale": { "type": "integer" },
+        "referFemale": { "type": "integer" },
+        "referAdmit": { "type": "integer" },
+        "referDc": { "type": "integer" },
+        "referDead": { "type": "integer" },
+        "vehiclePedestrian": { "type": "integer" },
+        "vehicleBicycle": { "type": "integer" },
+        "vehicleMC": { "type": "integer" },
+        "vehicleCar": { "type": "integer" },
+        "vehiclePickup": { "type": "integer" },
+        "vehicleOther": { "type": "integer" },
+        "measureNone": { "type": "integer" },
+        "measureHelmet": { "type": "integer" },
+        "measureBelt": { "type": "integer" },
+        "measureUnknown": { "type": "integer" },
+        "alcoholYes": { "type": "integer" },
+        "alcoholNo": { "type": "integer" },
+        "alcoholUnknown": { "type": "integer" },
+        "visibility": {
+          "type": "string",
+          "enum": ["agency"]
+        },
+        "updatedByName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "updatedByUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "shiftId", "campaignDay", "reportDate", "shiftCode",
+        "injuredMale", "injuredFemale", "deadMale", "deadFemale",
+        "mueangInjuredMale", "mueangInjuredFemale", "mueangDeadMale", "mueangDeadFemale",
+        "admitMueangMale", "admitMueangFemale", "dcMueangMale", "dcMueangFemale",
+        "referMale", "referFemale", "referAdmit", "referDc", "referDead",
+        "vehiclePedestrian", "vehicleBicycle", "vehicleMC", "vehicleCar", "vehiclePickup", "vehicleOther",
+        "measureNone", "measureHelmet", "measureBelt", "measureUnknown",
+        "alcoholYes", "alcoholNo", "alcoholUnknown",
+        "visibility", "updatedByName", "updatedByUid", "createdAt", "updatedAt"
+      ]
+    },
+    "ErPatientCase": {
+      "title": "ErPatientCase",
+      "description": "Anonymized individual ER traffic accident case entry (no patient PII).",
+      "type": "object",
+      "properties": {
+        "caseCode": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 32,
+          "pattern": "^ER70-[A-Z0-9\\-]+$"
+        },
+        "campaignDay": { "type": "integer" },
+        "reportDate": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^25(69|70)-(12|01)-[0-3][0-9]$"
+        },
+        "shiftCode": {
+          "type": "string",
+          "enum": ["D", "M", "A"]
+        },
+        "gender": {
+          "type": "string",
+          "enum": ["M", "F"]
+        },
+        "origin": {
+          "type": "string",
+          "enum": ["mueang", "refer"]
+        },
+        "outcome": {
+          "type": "string",
+          "enum": ["admit", "dc", "dead"]
+        },
+        "vehicle": {
+          "type": "string",
+          "enum": ["pedestrian", "bicycle", "mc", "car", "pickup", "other"]
+        },
+        "safetyMeasure": {
+          "type": "string",
+          "enum": ["none", "helmet", "belt", "unknown"]
+        },
+        "alcohol": {
+          "type": "string",
+          "enum": ["yes", "no", "unknown"]
+        },
+        "transportChannel": {
+          "type": "string",
+          "enum": ["ems", "rescue", "self", "refer"]
+        },
+        "timeSlot": {
+          "type": "string",
+          "enum": ["00_06", "06_12", "12_18", "18_24"]
+        },
+        "triageLevel": {
+          "type": "string",
+          "enum": ["critical", "emergency", "urgent", "non_urgent"]
+        },
+        "note": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 300
+        },
+        "visibility": {
+          "type": "string",
+          "enum": ["agency"]
+        },
+        "reporterName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "reporterUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "caseCode", "campaignDay", "reportDate", "shiftCode", "gender",
+        "origin", "outcome", "vehicle", "safetyMeasure", "alcohol",
+        "note", "visibility", "reporterName", "reporterUid", "createdAt", "updatedAt"
+      ]
+    },
+    "ErSummaryNote": {
+      "title": "ErSummaryNote",
+      "description": "Remarks footer note displayed at the bottom of Form 2 (Buriram Hospital ER summary).",
+      "type": "object",
+      "properties": {
+        "noteId": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 32,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "remarks": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 1000
+        },
+        "visibility": {
+          "type": "string",
+          "enum": ["agency"]
+        },
+        "updatedByName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "updatedByUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["noteId", "remarks", "visibility", "updatedByName", "updatedByUid", "createdAt", "updatedAt"]
+    },
+    "AdminRecord": {
+      "title": "AdminRecord",
+      "description": "Server-managed list of administrators.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        }
+      },
+      "required": ["uid"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private officer profiles containing PII (email), strictly restricted to owner or admin."
+    },
+    "/admins/{userId}": {
+      "schema": { "$ref": "#/entities/AdminRecord" },
+      "description": "Read-only admin registry."
+    },
+    "/erShiftReports/{shiftId}": {
+      "schema": { "$ref": "#/entities/ErShiftReport" },
+      "description": "21 shift summary documents (7 days x D/M/A) powering Form 1 and Form 2."
+    },
+    "/erPatientCases/{caseId}": {
+      "schema": { "$ref": "#/entities/ErPatientCase" },
+      "description": "Anonymized individual ER traffic accident case entries."
+    },
+    "/erSummaryNotes/{noteId}": {
+      "schema": { "$ref": "#/entities/ErSummaryNote" },
+      "description": "Summary remarks note displayed below Form 2."
+    }
+  }
+}

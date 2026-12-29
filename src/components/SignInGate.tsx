@@ -1,18 +1,112 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ArrowRight, BarChart3, ClipboardCheck, Table2 } from 'lucide-react';
 
 import { HERO_HIGHWAY_IMAGE_URL, HOSPITAL_LOGO_URL } from '../lib/assets';
+import { GOOGLE_CLIENT_ID } from '../lib/firebase';
 
 interface SignInGateProps {
   onSignIn: () => Promise<void>;
+  onSignInWithIdToken: (idToken: string) => Promise<void>;
   signingIn: boolean;
   error: string | null;
 }
 
 const HERO_IMAGE_PATH = HERO_HIGHWAY_IMAGE_URL;
 
-export function SignInGate({ onSignIn, signingIn, error }: SignInGateProps) {
+export function SignInGate({
+  onSignIn,
+  onSignInWithIdToken,
+  signingIn,
+  error,
+}: SignInGateProps) {
   const [imgFailed, setImgFailed] = useState(false);
+  const [gisReady, setGisReady] = useState(false);
+  const [gisTimedOut, setGisTimedOut] = useState(false);
+  const googleBtnRef = useRef<HTMLDivElement | null>(null);
+  const signInBoxRef = useRef<HTMLDivElement | null>(null);
+  const idTokenHandlerRef = useRef(onSignInWithIdToken);
+  idTokenHandlerRef.current = onSignInWithIdToken;
+
+  useEffect(() => {
+    if (!GOOGLE_CLIENT_ID) {
+      setGisTimedOut(true);
+      return;
+    }
+
+    let cancelled = false;
+    let attempts = 0;
+
+    const tryInitGis = () => {
+      if (cancelled) return true;
+      const gsi = window.google?.accounts?.id;
+      const container = googleBtnRef.current;
+      if (!gsi || !container) {
+        return false;
+      }
+
+      gsi.initialize({
+        client_id: GOOGLE_CLIENT_ID,
+        callback: (response) => {
+          if (response?.credential) {
+            void idTokenHandlerRef.current(response.credential);
+          }
+        },
+        ux_mode: 'popup',
+        itp_support: true,
+        cancel_on_tap_outside: true,
+      });
+
+      container.innerHTML = '';
+      gsi.renderButton(container, {
+        type: 'standard',
+        theme: 'filled_blue',
+        size: 'large',
+        text: 'signin_with',
+        shape: 'rectangular',
+        logo_alignment: 'left',
+        width: 280,
+        locale: 'th',
+      });
+      setGisReady(true);
+      return true;
+    };
+
+    if (tryInitGis()) {
+      return () => {
+        cancelled = true;
+      };
+    }
+
+    const timer = window.setInterval(() => {
+      attempts += 1;
+      if (tryInitGis()) {
+        window.clearInterval(timer);
+      } else if (attempts >= 50) {
+        window.clearInterval(timer);
+        if (!cancelled) {
+          setGisTimedOut(true);
+        }
+      }
+    }, 150);
+
+    return () => {
+      cancelled = true;
+      window.clearInterval(timer);
+    };
+  }, []);
+
+  const handleHeaderSignInClick = () => {
+    if (gisReady && signInBoxRef.current) {
+      signInBoxRef.current.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      try {
+        window.google?.accounts?.id?.prompt();
+      } catch {
+        // Ignore prompt errors; the rendered Google button stays interactive
+      }
+      return;
+    }
+    void onSignIn();
+  };
 
   return (
     <div className="min-h-screen bg-slate-50 flex flex-col">
@@ -29,7 +123,7 @@ export function SignInGate({ onSignIn, signingIn, error }: SignInGateProps) {
         </nav>
         <button
           type="button"
-          onClick={onSignIn}
+          onClick={handleHeaderSignInClick}
           disabled={signingIn}
           className="px-4 py-2 text-sm font-medium text-white bg-blue-700 hover:bg-blue-800 disabled:opacity-60 rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer"
         >
@@ -88,16 +182,52 @@ export function SignInGate({ onSignIn, signingIn, error }: SignInGateProps) {
               </div>
             </div>
 
-            <div className="space-y-3 pt-2">
-              <button
-                type="button"
-                onClick={onSignIn}
-                disabled={signingIn}
-                className="inline-flex items-center justify-center gap-2.5 px-6 py-3 text-sm font-semibold text-white bg-blue-700 hover:bg-blue-800 disabled:opacity-60 rounded-lg transition-colors cursor-pointer whitespace-nowrap"
-              >
-                <span>{signingIn ? 'กำลังเปิดหน้าต่างยืนยันตัวตน...' : 'เข้าสู่ระบบด้วยบัญชี Google'}</span>
-                <ArrowRight className="w-4 h-4" />
-              </button>
+            <div ref={signInBoxRef} id="google-signin-box" className="space-y-3 pt-2">
+              <div className="flex flex-col items-start gap-2.5">
+                {GOOGLE_CLIENT_ID && !gisTimedOut ? (
+                  <div className="min-h-[44px] flex items-center">
+                    <div
+                      ref={googleBtnRef}
+                      className={signingIn ? 'opacity-60 pointer-events-none' : ''}
+                    />
+                    {!gisReady && (
+                      <span className="text-xs text-slate-500">
+                        กำลังเตรียมปุ่มเข้าสู่ระบบด้วยบัญชี Google...
+                      </span>
+                    )}
+                  </div>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={onSignIn}
+                    disabled={signingIn}
+                    className="inline-flex items-center justify-center gap-2.5 px-6 py-3 text-sm font-semibold text-white bg-blue-700 hover:bg-blue-800 disabled:opacity-60 rounded-lg transition-colors cursor-pointer whitespace-nowrap"
+                  >
+                    <span>
+                      {signingIn ? 'กำลังเปิดหน้าต่างยืนยันตัวตน...' : 'เข้าสู่ระบบด้วยบัญชี Google'}
+                    </span>
+                    <ArrowRight className="w-4 h-4" />
+                  </button>
+                )}
+
+                {signingIn && gisReady && (
+                  <p className="text-xs font-medium text-blue-700">
+                    กำลังตรวจสอบสิทธิ์เข้าใช้งาน...
+                  </p>
+                )}
+
+                {GOOGLE_CLIENT_ID && !gisTimedOut && (
+                  <button
+                    type="button"
+                    onClick={onSignIn}
+                    disabled={signingIn}
+                    className="text-xs font-medium text-slate-500 hover:text-blue-700 underline underline-offset-2 disabled:opacity-60 cursor-pointer"
+                  >
+                    หรือเข้าสู่ระบบผ่านหน้าต่างสำรอง (กรณีปุ่ม Google ใช้งานไม่ได้)
+                  </button>
+                )}
+              </div>
+
               {error && (
                 <p className="text-sm text-red-700" role="alert">
                   {error}

@@ -8,6 +8,7 @@ import {
   handleFirestoreError,
   OperationType,
   signInWithGoogle,
+  signInWithGoogleIdToken,
   signOutUser,
 } from '../lib/firebase';
 import { FIELD_LIMITS, Region, sanitizeText, UserProfile } from '../types/report';
@@ -20,6 +21,7 @@ interface AuthContextValue {
   signingIn: boolean;
   authError: string | null;
   signIn: () => Promise<void>;
+  signInWithIdToken: (idToken: string) => Promise<void>;
   signOut: () => Promise<void>;
   saveProfile: (input: {
     displayName: string;
@@ -105,16 +107,44 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     return unsubscribe;
   }, []);
 
+  const formatAuthError = (error: unknown): string | null => {
+    const message = error instanceof Error ? error.message : String(error);
+    if (message.includes('popup-closed-by-user')) {
+      return null;
+    }
+    if (message.includes('unauthorized-domain')) {
+      return 'โดเมนนี้ยังไม่ได้รับอนุญาตใน Firebase Authentication กรุณาเพิ่มโดเมนใน Authorized domains';
+    }
+    if (message.includes('invalid-credential')) {
+      return 'โทเค็นยืนยันตัวตนไม่ถูกต้อง กรุณาตรวจสอบ OAuth Client ID หรือกดเข้าสู่ระบบใหม่อีกครั้ง';
+    }
+    return 'ไม่สามารถเข้าสู่ระบบได้ กรุณาลองใหม่อีกครั้งหรืออนุญาตป๊อปอัปของเบราว์เซอร์';
+  };
+
   const signIn = async () => {
     setSigningIn(true);
     setAuthError(null);
     try {
       await signInWithGoogle();
     } catch (error) {
-      const message =
-        error instanceof Error ? error.message : 'ไม่สามารถเข้าสู่ระบบด้วยบัญชี Google ได้';
-      if (!message.includes('popup-closed-by-user')) {
-        setAuthError('ไม่สามารถเข้าสู่ระบบได้ กรุณาลองใหม่อีกครั้งหรืออนุญาตป๊อปอัปของเบราว์เซอร์');
+      const formatted = formatAuthError(error);
+      if (formatted) {
+        setAuthError(formatted);
+      }
+    } finally {
+      setSigningIn(false);
+    }
+  };
+
+  const signInWithIdToken = async (idToken: string) => {
+    setSigningIn(true);
+    setAuthError(null);
+    try {
+      await signInWithGoogleIdToken(idToken);
+    } catch (error) {
+      const formatted = formatAuthError(error);
+      if (formatted) {
+        setAuthError(formatted);
       }
     } finally {
       setSigningIn(false);
@@ -183,6 +213,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         signingIn,
         authError,
         signIn,
+        signInWithIdToken,
         signOut,
         saveProfile,
       }}

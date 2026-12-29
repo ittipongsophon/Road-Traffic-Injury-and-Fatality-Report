@@ -26,11 +26,9 @@ import {
   Phone,
   Plus,
   Printer,
-  ShieldAlert,
   ShieldCheck,
   Siren,
   User,
-  WineOff,
 } from 'lucide-react';
 import {
   buildForm2DailyRow,
@@ -49,7 +47,12 @@ import {
   NY2569_SHIFTS,
   NY2569_SUMMARY_METRICS,
 } from '../data/ny2569Data';
-import { HOSPITAL_LOGO_URL } from '../lib/assets';
+import {
+  HOSPITAL_LOGO_URL,
+  RISK_DRINK_DRIVE_ICON_URL,
+  RISK_NO_HELMET_ICON_URL,
+  RISK_NO_SEATBELT_ICON_URL,
+} from '../lib/assets';
 
 interface ErOverviewDashboardProps {
   shifts: ErShiftReport[];
@@ -768,7 +771,11 @@ export function ErOverviewDashboard({
               <div className="p-4 space-y-3 flex-1 flex flex-col justify-between">
                 <div className="flex items-center justify-between gap-3 pb-2.5 border-b border-slate-100">
                   <div className="flex items-center gap-2.5">
-                    <WineOff className="w-5 h-5 text-red-600 shrink-0" />
+                    <img
+                      src={RISK_DRINK_DRIVE_ICON_URL}
+                      alt="ดื่มแล้วขับ"
+                      className="w-9 h-9 object-contain shrink-0"
+                    />
                     <span className="text-sm font-semibold text-slate-800">ดื่มแล้วขับ</span>
                   </div>
                   <span className="text-lg font-extrabold font-mono tabular-nums text-red-700 whitespace-nowrap">
@@ -778,7 +785,11 @@ export function ErOverviewDashboard({
 
                 <div className="flex items-center justify-between gap-3 pb-2.5 border-b border-slate-100">
                   <div className="flex items-center gap-2.5">
-                    <ShieldAlert className="w-5 h-5 text-slate-700 shrink-0" />
+                    <img
+                      src={RISK_NO_HELMET_ICON_URL}
+                      alt="ไม่สวมหมวกนิรภัย"
+                      className="w-9 h-9 object-contain shrink-0"
+                    />
                     <div>
                       <span className="text-sm font-semibold text-slate-800 block">ไม่สวมหมวกนิรภัย</span>
                       {!stats.hasCaseSafety && stats.measureNone > 0 && (
@@ -793,7 +804,11 @@ export function ErOverviewDashboard({
 
                 <div className="flex items-center justify-between gap-3">
                   <div className="flex items-center gap-2.5">
-                    <Car className="w-5 h-5 text-slate-700 shrink-0" />
+                    <img
+                      src={RISK_NO_SEATBELT_ICON_URL}
+                      alt="ไม่คาดเข็มขัดนิรภัย"
+                      className="w-9 h-9 object-contain shrink-0"
+                    />
                     <span className="text-sm font-semibold text-slate-800">ไม่คาดเข็มขัดนิรภัย</span>
                   </div>
                   <span className="text-lg font-extrabold font-mono tabular-nums text-slate-900 whitespace-nowrap">

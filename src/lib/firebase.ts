@@ -2,6 +2,7 @@ import { initializeApp } from 'firebase/app';
 import {
   getAuth,
   GoogleAuthProvider,
+  signInWithCredential,
   signInWithPopup,
   signOut,
 } from 'firebase/auth';
@@ -16,6 +17,8 @@ googleProvider.setCustomParameters({ prompt: 'select_account' });
 
 export const FIREBASE_PROJECT_ID = firebaseConfig.projectId;
 export const FIRESTORE_DATABASE_ID = firebaseConfig.firestoreDatabaseId;
+export const GOOGLE_CLIENT_ID =
+  (import.meta.env.VITE_GOOGLE_CLIENT_ID || '').trim() || firebaseConfig.oAuthClientId || '';
 export const BOOTSTRAPPED_ADMIN_EMAIL = 'ifree4guy@gmail.com';
 
 export enum OperationType {
@@ -82,10 +85,20 @@ async function testConnection() {
 
 testConnection();
 
+export async function signInWithGoogleIdToken(idToken: string) {
+  const credential = GoogleAuthProvider.credential(idToken);
+  return signInWithCredential(auth, credential);
+}
+
 export async function signInWithGoogle() {
   return signInWithPopup(auth, googleProvider);
 }
 
 export async function signOutUser() {
+  try {
+    window.google?.accounts?.id?.disableAutoSelect();
+  } catch {
+    // Ignore if Google Identity Services is not loaded
+  }
   return signOut(auth);
 }

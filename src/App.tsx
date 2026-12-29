@@ -52,8 +52,18 @@ const TAB_BREADCRUMB: Record<ActiveTab, string> = {
 };
 
 function WorkspaceApp() {
-  const { user, profile, authReady, isAdmin, signingIn, authError, signIn, signOut, saveProfile } =
-    useAuth();
+  const {
+    user,
+    profile,
+    authReady,
+    isAdmin,
+    signingIn,
+    authError,
+    signIn,
+    signInWithIdToken,
+    signOut,
+    saveProfile,
+  } = useAuth();
 
   const [activeTab, setActiveTab] = useState<ActiveTab>('overview');
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -97,7 +107,14 @@ function WorkspaceApp() {
   }
 
   if (!user) {
-    return <SignInGate onSignIn={signIn} signingIn={signingIn} error={authError} />;
+    return (
+      <SignInGate
+        onSignIn={signIn}
+        onSignInWithIdToken={signInWithIdToken}
+        signingIn={signingIn}
+        error={authError}
+      />
+    );
   }
 
   const editingShiftInitialCounts = editingShift

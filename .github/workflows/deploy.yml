@@ -46,6 +46,7 @@ jobs:
       - name: Build Vite app
         env:
           VITE_BASE_PATH: ${{ steps.base_path.outputs.base }}
+          VITE_GOOGLE_CLIENT_ID: ${{ vars.VITE_GOOGLE_CLIENT_ID }}
         run: npm run build
 
       - name: Prepare SPA fallback and .nojekyll for GitHub Pages

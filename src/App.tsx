@@ -1,9 +1,10 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   ClipboardList,
   FileSpreadsheet,
   History,
   LayoutDashboard,
+  LogIn,
   LogOut,
   Menu,
   Plus,
@@ -13,7 +14,7 @@ import {
 } from 'lucide-react';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { ErrorBoundary } from './components/ErrorBoundary';
-import { SignInGate } from './components/SignInGate';
+import { OfficerSignInModal } from './components/OfficerSignInModal';
 import { ErOverviewDashboard } from './components/ErOverviewDashboard';
 import { Form1ShiftTableView } from './components/Form1ShiftTableView';
 import { Form2SummaryTableView } from './components/Form2SummaryTableView';
@@ -51,6 +52,11 @@ const TAB_BREADCRUMB: Record<ActiveTab, string> = {
   settings: 'ตั้งค่าเจ้าหน้าที่และชุดข้อมูล',
 };
 
+type PendingAuthAction =
+  | { type: 'newCase' }
+  | { type: 'editShift'; day: number; shiftCode: ShiftCode }
+  | null;
+
 function WorkspaceApp() {
   const {
     user,
@@ -68,6 +74,9 @@ function WorkspaceApp() {
   const [activeTab, setActiveTab] = useState<ActiveTab>('overview');
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [caseModalOpen, setCaseModalOpen] = useState(false);
+  const [signInModalOpen, setSignInModalOpen] = useState(false);
+  const [signInActionDesc, setSignInActionDesc] = useState<string | null>(null);
+  const [pendingAction, setPendingAction] = useState<PendingAuthAction>(null);
 
   const [editingShift, setEditingShift] = useState<{ day: number; shiftCode: ShiftCode } | null>(
     null,
@@ -79,6 +88,49 @@ function WorkspaceApp() {
     setTimeout(() => {
       setToastMessage((prev) => (prev === msg ? null : prev));
     }, 3200);
+  };
+
+  useEffect(() => {
+    if (!user) return;
+    if (signInModalOpen) {
+      setSignInModalOpen(false);
+      setSignInActionDesc(null);
+    }
+    if (pendingAction) {
+      const action = pendingAction;
+      setPendingAction(null);
+      if (action.type === 'newCase') {
+        setCaseModalOpen(true);
+      } else if (action.type === 'editShift') {
+        setEditingShift({ day: action.day, shiftCode: action.shiftCode });
+      }
+    }
+  }, [user, signInModalOpen, pendingAction]);
+
+  const openSignInPrompt = (description?: string, nextAction: PendingAuthAction = null) => {
+    setSignInActionDesc(description ?? null);
+    setPendingAction(nextAction);
+    setSignInModalOpen(true);
+  };
+
+  const handleOpenNewCase = () => {
+    if (!user) {
+      openSignInPrompt('บันทึกผู้ป่วยรายใหม่ (+1 ราย)', { type: 'newCase' });
+      return;
+    }
+    setCaseModalOpen(true);
+  };
+
+  const handleEditShift = (day: number, shiftCode: ShiftCode) => {
+    if (!user) {
+      openSignInPrompt('แก้ไขยอดผู้ป่วยประจำเวรในตารางที่ 1', {
+        type: 'editShift',
+        day,
+        shiftCode,
+      });
+      return;
+    }
+    setEditingShift({ day, shiftCode });
   };
 
   const {
@@ -103,17 +155,6 @@ function WorkspaceApp() {
           <p className="text-sm text-slate-600">กำลังเชื่อมต่อระบบรายงานผู้ป่วยอุบัติเหตุจราจร ปีใหม่ 2570...</p>
         </div>
       </div>
-    );
-  }
-
-  if (!user) {
-    return (
-      <SignInGate
-        onSignIn={signIn}
-        onSignInWithIdToken={signInWithIdToken}
-        signingIn={signingIn}
-        error={authError}
-      />
     );
   }
 
@@ -157,22 +198,43 @@ function WorkspaceApp() {
         </nav>
 
         <div className="p-4 border-t border-slate-200 space-y-3">
-          <div className="px-2">
-            <p className="text-sm font-semibold text-slate-900 truncate">
-              {profile?.displayName || user.displayName || 'เจ้าหน้าที่ห้องฉุกเฉิน'}
-            </p>
-            <p className="text-xs text-slate-500 truncate mt-0.5">
-              {profile?.agency || 'งานผู้ป่วยอุบัติเหตุและฉุกเฉิน รพ.บุรีรัมย์'}
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={signOut}
-            className="w-full flex items-center justify-center gap-2 px-3 py-2 text-xs font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-lg transition-colors whitespace-nowrap cursor-pointer"
-          >
-            <LogOut className="w-3.5 h-3.5" />
-            ออกจากระบบ
-          </button>
+          {user ? (
+            <>
+              <div className="px-2">
+                <p className="text-sm font-semibold text-slate-900 truncate">
+                  {profile?.displayName || user.displayName || 'เจ้าหน้าที่ห้องฉุกเฉิน'}
+                </p>
+                <p className="text-xs text-slate-500 truncate mt-0.5">
+                  {profile?.agency || 'งานผู้ป่วยอุบัติเหตุและฉุกเฉิน รพ.บุรีรัมย์'}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={signOut}
+                className="w-full flex items-center justify-center gap-2 px-3 py-2 text-xs font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-lg transition-colors whitespace-nowrap cursor-pointer"
+              >
+                <LogOut className="w-3.5 h-3.5" />
+                ออกจากระบบ
+              </button>
+            </>
+          ) : (
+            <>
+              <div className="px-2">
+                <p className="text-xs font-semibold text-slate-700">โหมดดูรายงานสาธารณะ</p>
+                <p className="text-[11px] text-slate-500 mt-0.5">
+                  ดูกราฟและตารางได้ทันที เข้าสู่ระบบเมื่อต้องการบันทึกหรือแก้ไข
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => openSignInPrompt()}
+                className="w-full flex items-center justify-center gap-2 px-3 py-2 text-xs font-medium text-white bg-blue-700 hover:bg-blue-800 rounded-lg transition-colors whitespace-nowrap cursor-pointer"
+              >
+                <LogIn className="w-3.5 h-3.5" />
+                เข้าสู่ระบบเจ้าหน้าที่
+              </button>
+            </>
+          )}
         </div>
       </aside>
 
@@ -224,14 +286,28 @@ function WorkspaceApp() {
               })}
             </nav>
             <div className="p-4 border-t border-slate-200">
-              <button
-                type="button"
-                onClick={signOut}
-                className="w-full flex items-center justify-center gap-2 px-3 py-2 text-xs font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-lg"
-              >
-                <LogOut className="w-3.5 h-3.5" />
-                ออกจากระบบ
-              </button>
+              {user ? (
+                <button
+                  type="button"
+                  onClick={signOut}
+                  className="w-full flex items-center justify-center gap-2 px-3 py-2 text-xs font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-lg"
+                >
+                  <LogOut className="w-3.5 h-3.5" />
+                  ออกจากระบบ
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMobileMenuOpen(false);
+                    openSignInPrompt();
+                  }}
+                  className="w-full flex items-center justify-center gap-2 px-3 py-2 text-xs font-medium text-white bg-blue-700 hover:bg-blue-800 rounded-lg"
+                >
+                  <LogIn className="w-3.5 h-3.5" />
+                  เข้าสู่ระบบเจ้าหน้าที่
+                </button>
+              )}
             </div>
           </div>
         </div>
@@ -259,14 +335,26 @@ function WorkspaceApp() {
             </div>
           </div>
 
-          <button
-            type="button"
-            onClick={() => setCaseModalOpen(true)}
-            className="inline-flex items-center gap-2 px-4 py-2 text-sm font-medium text-white bg-blue-700 hover:bg-blue-800 rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-          >
-            <Plus className="w-4 h-4" />
-            <span>บันทึกผู้ป่วย (+1 ราย)</span>
-          </button>
+          <div className="flex items-center gap-2 shrink-0">
+            {!user && (
+              <button
+                type="button"
+                onClick={() => openSignInPrompt()}
+                className="hidden sm:inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-lg transition-colors whitespace-nowrap cursor-pointer"
+              >
+                <LogIn className="w-3.5 h-3.5" />
+                <span>เข้าสู่ระบบเจ้าหน้าที่</span>
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={handleOpenNewCase}
+              className="inline-flex items-center gap-2 px-4 py-2 text-sm font-medium text-white bg-blue-700 hover:bg-blue-800 rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              <Plus className="w-4 h-4" />
+              <span>บันทึกผู้ป่วย (+1 ราย)</span>
+            </button>
+          </div>
         </header>
 
         {toastMessage && (
@@ -282,7 +370,7 @@ function WorkspaceApp() {
               shiftMap={shiftMap}
               cases={cases}
               loading={loading}
-              onOpenNewCase={() => setCaseModalOpen(true)}
+              onOpenNewCase={handleOpenNewCase}
               onNavigateTab={(tab) => setActiveTab(tab)}
             />
           )}
@@ -291,8 +379,8 @@ function WorkspaceApp() {
             <Form1ShiftTableView
               shiftMap={shiftMap}
               loading={loading}
-              onEditShift={(day, shiftCode) => setEditingShift({ day, shiftCode })}
-              onOpenNewCase={() => setCaseModalOpen(true)}
+              onEditShift={handleEditShift}
+              onOpenNewCase={handleOpenNewCase}
             />
           )}
 
@@ -301,7 +389,13 @@ function WorkspaceApp() {
               shiftMap={shiftMap}
               summaryNote={summaryNote}
               loading={loading}
+              isSignedIn={Boolean(user)}
+              onRequestSignIn={() => openSignInPrompt('แก้ไขหมายเหตุในตารางสรุปยอด')}
               onSaveRemarks={async (remarks) => {
+                if (!user) {
+                  openSignInPrompt('แก้ไขหมายเหตุในตารางสรุปยอด');
+                  return;
+                }
                 await saveSummaryRemarks(remarks);
                 showToast('บันทึกหมายเหตุตารางสรุปยอดแล้ว');
               }}
@@ -315,11 +409,15 @@ function WorkspaceApp() {
           {activeTab === 'cases' && (
             <PatientCasesLogView
               cases={cases}
-              currentUid={user.uid}
+              currentUid={user?.uid}
               isAdmin={isAdmin}
               loading={loading}
-              onOpenNewCase={() => setCaseModalOpen(true)}
+              onOpenNewCase={handleOpenNewCase}
               onDeleteCase={async (item) => {
+                if (!user) {
+                  openSignInPrompt('ลบเคสผู้ป่วย');
+                  return;
+                }
                 await deletePatientCase(item);
                 showToast('ลบเคสและปรับยอดในตารางทั้ง 2 เรียบร้อยแล้ว');
               }}
@@ -328,8 +426,10 @@ function WorkspaceApp() {
 
           {activeTab === 'settings' && (
             <ProfileSettingsView
+              isSignedIn={Boolean(user)}
+              onRequestSignIn={() => openSignInPrompt('ตั้งค่าบัญชีเจ้าหน้าที่และจัดการข้อมูล')}
               profile={profile}
-              email={user.email}
+              email={user?.email}
               isAdmin={isAdmin}
               shiftsCount={shifts.length}
               casesCount={cases.length}
@@ -337,6 +437,10 @@ function WorkspaceApp() {
               clearing={clearing}
               onSaveProfile={saveProfile}
               onClearAllData={async () => {
+                if (!user) {
+                  openSignInPrompt('ล้างข้อมูลรอบเทศกาลปีใหม่ 2570');
+                  return;
+                }
                 await clearAll2570Data(isAdmin);
                 showToast('ล้างข้อมูลรอบเทศกาลปีใหม่ 2570 ทั้งหมดเรียบร้อยแล้ว');
               }}
@@ -346,6 +450,19 @@ function WorkspaceApp() {
       </div>
 
       {/* Modals */}
+      <OfficerSignInModal
+        open={signInModalOpen}
+        onClose={() => {
+          setSignInModalOpen(false);
+          setSignInActionDesc(null);
+          setPendingAction(null);
+        }}
+        onSignIn={signIn}
+        onSignInWithIdToken={signInWithIdToken}
+        signingIn={signingIn}
+        error={authError}
+        actionDescription={signInActionDesc}
+      />
       <PatientCaseModal
         open={caseModalOpen}
         onClose={() => setCaseModalOpen(false)}

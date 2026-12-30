@@ -23,21 +23,34 @@ import {
   Clock,
   HeartPulse,
   Home,
+  MapPin,
   Phone,
   Plus,
   Printer,
   ShieldCheck,
   Siren,
+  Stethoscope,
   User,
+  Users,
 } from 'lucide-react';
 import {
   buildForm2DailyRow,
   createEmptyShiftCounts,
+  DETAILED_VEHICLE_LABELS,
+  DetailedVehicleCode,
   ER_CAMPAIGN_DAYS,
   ErPatientCase,
   ErShiftReport,
   getShiftId,
+  INJURED_ROLE_LABELS,
+  InjuredRoleCode,
+  ROAD_TYPE_LABELS,
+  RoadTypeCode,
   sumShiftCounts,
+  TRANSPORT_BY_LABELS,
+  TransportByCode,
+  TREATMENT_OUTCOME_LABELS,
+  TreatmentOutcomeCode,
 } from '../types/erReport';
 import {
   NY2569_DAYS,
@@ -242,6 +255,112 @@ export function ErOverviewDashboard({
       { label: 'อื่นๆ', count: sum.vehicleOther },
     ];
 
+    // Official Buriram Hospital Injury Surveillance (แบบฟอร์มการลงข้อมูลผู้บาดเจ็บ) analytics
+    const casesWithAge = activeCases.filter(
+      (c): c is ErPatientCase & { age: number } => typeof c.age === 'number',
+    );
+    const avgAge =
+      casesWithAge.length > 0
+        ? casesWithAge.reduce((acc, c) => acc + c.age, 0) / casesWithAge.length
+        : null;
+
+    const ageGroups = [
+      { label: 'ต่ำกว่า 15 ปี', count: casesWithAge.filter((c) => c.age < 15).length },
+      {
+        label: '15–24 ปี (เยาวชน)',
+        count: casesWithAge.filter((c) => c.age >= 15 && c.age <= 24).length,
+      },
+      {
+        label: '25–44 ปี (วัยทำงาน)',
+        count: casesWithAge.filter((c) => c.age >= 25 && c.age <= 44).length,
+      },
+      {
+        label: '45–59 ปี',
+        count: casesWithAge.filter((c) => c.age >= 45 && c.age <= 59).length,
+      },
+      { label: '60 ปีขึ้นไป', count: casesWithAge.filter((c) => c.age >= 60).length },
+    ];
+
+    const injuredRoleItems = (Object.keys(INJURED_ROLE_LABELS) as InjuredRoleCode[]).map((key) => ({
+      key,
+      label: INJURED_ROLE_LABELS[key],
+      count: activeCases.filter((c) => c.injuredRole === key).length,
+    }));
+
+    const roadTypeItems = (['highway', 'urban', 'rural', 'unknown'] as RoadTypeCode[]).map(
+      (key) => ({
+        key,
+        label: ROAD_TYPE_LABELS[key],
+        count: activeCases.filter((c) => c.roadType === key).length,
+      }),
+    );
+    const roadTypeTotal = roadTypeItems.reduce((acc, item) => acc + item.count, 0);
+
+    const counterpartCountsMap = new Map<DetailedVehicleCode, number>();
+    activeCases.forEach((c) => {
+      if (c.counterpartVehicle) {
+        counterpartCountsMap.set(
+          c.counterpartVehicle,
+          (counterpartCountsMap.get(c.counterpartVehicle) || 0) + 1,
+        );
+      }
+    });
+    const counterpartDefaultOrder: DetailedVehicleCode[] = [
+      'none',
+      'mc',
+      'pickup',
+      'car_taxi',
+      'truck',
+    ];
+    const counterpartRanked = Array.from(counterpartCountsMap.entries())
+      .sort((a, b) => b[1] - a[1])
+      .map(([key, count]) => ({
+        key,
+        label: key === 'none' ? 'ไม่มีคู่กรณี (ล้มเอง)' : DETAILED_VEHICLE_LABELS[key],
+        count,
+      }));
+    const counterpartTopItems =
+      counterpartRanked.length > 0
+        ? counterpartRanked.slice(0, 5)
+        : counterpartDefaultOrder.map((key) => ({
+            key,
+            label: key === 'none' ? 'ไม่มีคู่กรณี (ล้มเอง)' : DETAILED_VEHICLE_LABELS[key],
+            count: 0,
+          }));
+
+    const transportByItems = (Object.keys(TRANSPORT_BY_LABELS) as TransportByCode[]).map((key) => ({
+      key,
+      label: TRANSPORT_BY_LABELS[key],
+      count: activeCases.filter((c) => c.transportBy === key).length,
+    }));
+
+    const referBeforeAdmit = activeCases.filter((c) => c.referStatus === 'before_admit').length;
+    const referAfterAdmit = activeCases.filter((c) => c.referStatus === 'after_admit').length;
+    const referDestinations = Array.from(
+      new Set(
+        activeCases
+          .map((c) => (c.referDestination || '').trim())
+          .filter((dest) => dest.length > 0),
+      ),
+    );
+
+    const treatmentOutcomeItems = (
+      Object.keys(TREATMENT_OUTCOME_LABELS) as TreatmentOutcomeCode[]
+    ).map((key) => ({
+      key,
+      label: TREATMENT_OUTCOME_LABELS[key],
+      count: activeCases.filter((c) => c.treatmentOutcome === key).length,
+      isFatal: key.startsWith('dead_'),
+    }));
+
+    const casesWithDays = activeCases.filter(
+      (c): c is ErPatientCase & { treatmentDays: number } => typeof c.treatmentDays === 'number',
+    );
+    const avgTreatmentDays =
+      casesWithDays.length > 0
+        ? casesWithDays.reduce((acc, c) => acc + c.treatmentDays, 0) / casesWithDays.length
+        : null;
+
     return {
       sum,
       injuredMale,
@@ -286,6 +405,23 @@ export function ErOverviewDashboard({
       triageCounts,
       vehicleItems,
       vehicleTotal,
+      surveillance: {
+        recordedCaseCount: activeCases.length,
+        ageCount: casesWithAge.length,
+        avgAge,
+        ageGroups,
+        injuredRoleItems,
+        roadTypeItems,
+        roadTypeTotal,
+        counterpartTopItems,
+        transportByItems,
+        referBeforeAdmit,
+        referAfterAdmit,
+        referDestinations,
+        treatmentOutcomeItems,
+        avgTreatmentDays,
+        treatmentDaysCount: casesWithDays.length,
+      },
     };
   }, [activeShifts, activeCases, dailyRows, is2569]);
 
@@ -547,10 +683,10 @@ export function ErOverviewDashboard({
               </div>
             </section>
 
-            {/* Card 3: เปอร์เซ็นต์ผู้ป่วย */}
+            {/* Card 3: เพศ */}
             <section className="xl:col-span-2 bg-white border border-sky-200 rounded-xl p-4 flex flex-col justify-between">
               <h3 className="text-sm font-bold text-blue-950 text-center pb-2 border-b border-slate-100">
-                เปอร์เซ็นต์ผู้ป่วย
+                เพศ
               </h3>
               <div className="h-32 w-full">
                 <ResponsiveContainer width="100%" height="100%">
@@ -941,6 +1077,239 @@ export function ErOverviewDashboard({
                 ))}
               </div>
             </section>
+          </div>
+
+          {/* ROW 3.5: ข้อมูลเจาะลึกตามแบบฟอร์มการลงข้อมูลผู้บาดเจ็บ รพ.ศูนย์บุรีรัมย์ */}
+          <div className="space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2 px-1">
+              <div>
+                <h3 className="text-sm font-bold text-blue-950">
+                  ข้อมูลเฝ้าระวังการบาดเจ็บเชิงลึก (ตามแบบฟอร์มโรงพยาบาลศูนย์บุรีรัมย์)
+                </h3>
+                <p className="text-xs text-slate-600 tabular-nums">
+                  {is2569
+                    ? 'ข้อมูลฐานปี 2569 มีเฉพาะยอดสรุปรายเวร (ไม่มีทะเบียนรายเคสแบบละเอียด)'
+                    : `คำนวณจากทะเบียนรายเคสที่บันทึกแล้ว ${stats.surveillance.recordedCaseCount.toLocaleString('th-TH')} ราย · อายุ · สถานะ · ถนนที่เกิดเหตุ · คู่กรณี · 6 หน่วยนำส่ง · Refer · ผลการรักษา 8 ระดับ`}
+                </p>
+              </div>
+              {!is2569 && (
+                <button
+                  type="button"
+                  onClick={() => onNavigateTab('cases')}
+                  className="no-print text-xs font-semibold text-blue-700 hover:text-blue-900 underline underline-offset-2 whitespace-nowrap cursor-pointer"
+                >
+                  ดูทะเบียนรายเคสทั้งหมด
+                </button>
+              )}
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4">
+              {/* Surveillance Card 1: กลุ่มอายุ & สถานะผู้บาดเจ็บ */}
+              <section className="bg-white border border-sky-200 rounded-xl overflow-hidden flex flex-col">
+                <div className="bg-blue-900 text-white px-4 py-2.5 flex items-center justify-between gap-2">
+                  <h4 className="text-sm font-bold flex items-center gap-2">
+                    <Users className="w-4 h-4 text-sky-200 shrink-0" />
+                    กลุ่มอายุ & สถานะผู้บาดเจ็บ
+                  </h4>
+                  {stats.surveillance.avgAge !== null && (
+                    <span className="text-[11px] font-mono tabular-nums text-sky-100 whitespace-nowrap">
+                      เฉลี่ย {stats.surveillance.avgAge.toFixed(1)} ปี
+                    </span>
+                  )}
+                </div>
+                <div className="p-4 space-y-3.5 flex-1 flex flex-col justify-between text-xs">
+                  <div className="space-y-1.5">
+                    <p className="font-semibold text-slate-500">กลุ่มอายุผู้บาดเจ็บ</p>
+                    {stats.surveillance.ageGroups.map((group) => {
+                      const pct =
+                        stats.surveillance.ageCount > 0
+                          ? (group.count / stats.surveillance.ageCount) * 100
+                          : 0;
+                      return (
+                        <div key={group.label} className="space-y-0.5">
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="text-slate-700">{group.label}</span>
+                            <span className="font-mono tabular-nums font-semibold text-slate-900 whitespace-nowrap">
+                              {group.count} ({pct.toFixed(0)}%)
+                            </span>
+                          </div>
+                          <div className="h-1.5 w-full bg-slate-100 rounded-xs overflow-hidden">
+                            <div
+                              className="h-full bg-blue-600 rounded-xs transition-all duration-200"
+                              style={{ width: `${group.count > 0 ? Math.max(pct, 4) : 0}%` }}
+                            />
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+
+                  <div className="pt-2.5 border-t border-slate-100 space-y-1.5">
+                    <p className="font-semibold text-slate-500">สถานะของผู้บาดเจ็บ</p>
+                    <div className="grid grid-cols-2 gap-x-4 gap-y-1.5">
+                      {stats.surveillance.injuredRoleItems.map((role) => (
+                        <div
+                          key={role.key}
+                          className="flex items-center justify-between gap-1 text-xs"
+                        >
+                          <span className="text-slate-700">{role.label}</span>
+                          <span className="font-mono tabular-nums font-bold text-slate-900">
+                            {role.count}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+              </section>
+
+              {/* Surveillance Card 2: ถนนที่เกิดเหตุ & ยานพาหนะคู่กรณี */}
+              <section className="bg-white border border-indigo-200 rounded-xl overflow-hidden flex flex-col">
+                <div className="bg-indigo-800 text-white px-4 py-2.5 flex items-center gap-2">
+                  <MapPin className="w-4 h-4 text-indigo-200 shrink-0" />
+                  <h4 className="text-sm font-bold">ถนนที่เกิดเหตุ & คู่กรณี</h4>
+                </div>
+                <div className="p-4 space-y-3.5 flex-1 flex flex-col justify-between text-xs">
+                  <div className="space-y-1.5">
+                    <p className="font-semibold text-slate-500">ประเภทถนนที่เกิดเหตุ</p>
+                    {stats.surveillance.roadTypeItems.map((road) => {
+                      const pct =
+                        stats.surveillance.roadTypeTotal > 0
+                          ? (road.count / stats.surveillance.roadTypeTotal) * 100
+                          : 0;
+                      return (
+                        <div key={road.key} className="space-y-0.5">
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="font-medium text-slate-800">{road.label}</span>
+                            <span className="font-mono tabular-nums font-semibold text-slate-900 whitespace-nowrap">
+                              {road.count} ราย ({pct.toFixed(0)}%)
+                            </span>
+                          </div>
+                          <div className="h-1.5 w-full bg-indigo-50 rounded-xs overflow-hidden">
+                            <div
+                              className="h-full bg-indigo-600 rounded-xs transition-all duration-200"
+                              style={{ width: `${road.count > 0 ? Math.max(pct, 4) : 0}%` }}
+                            />
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+
+                  <div className="pt-2.5 border-t border-slate-100 space-y-1.5">
+                    <p className="font-semibold text-slate-500">ยานพาหนะคู่กรณีที่พบบ่อย</p>
+                    {stats.surveillance.counterpartTopItems.map((cp) => (
+                      <div key={cp.key} className="flex items-center justify-between gap-2">
+                        <span className="text-slate-700 truncate">{cp.label}</span>
+                        <span className="font-mono tabular-nums font-bold text-slate-900 whitespace-nowrap">
+                          {cp.count} <span className="font-normal text-slate-500">ราย</span>
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              </section>
+
+              {/* Surveillance Card 3: การนำส่ง (6 หน่วย) & การส่งต่อ (Refer) */}
+              <section className="bg-white border border-amber-200 rounded-xl overflow-hidden flex flex-col">
+                <div className="bg-amber-700 text-white px-4 py-2.5 flex items-center gap-2">
+                  <Ambulance className="w-4 h-4 text-amber-100 shrink-0" />
+                  <h4 className="text-sm font-bold">การนำส่ง (6 หน่วย) & ส่งต่อ</h4>
+                </div>
+                <div className="p-4 space-y-3.5 flex-1 flex flex-col justify-between text-xs">
+                  <div className="space-y-1.5">
+                    <p className="font-semibold text-slate-500">หน่วยนำส่งตามแบบฟอร์ม</p>
+                    {stats.surveillance.transportByItems.map((unit) => (
+                      <div
+                        key={unit.key}
+                        className="flex items-center justify-between gap-2 pb-1 border-b border-slate-100 last:border-0 last:pb-0"
+                      >
+                        <span className="text-slate-800 font-medium">{unit.label}</span>
+                        <span className="font-mono tabular-nums font-bold text-slate-900 whitespace-nowrap">
+                          {unit.count} <span className="font-normal text-slate-500">ราย</span>
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+
+                  <div className="pt-2.5 border-t border-slate-100 space-y-1.5">
+                    <p className="font-semibold text-slate-500">การส่งต่อ (Refer ออก)</p>
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-slate-700">ส่งต่อก่อน Admit</span>
+                      <span className="font-mono tabular-nums font-bold text-amber-800">
+                        {stats.surveillance.referBeforeAdmit} ราย
+                      </span>
+                    </div>
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-slate-700">ส่งต่อหลัง Admit</span>
+                      <span className="font-mono tabular-nums font-bold text-amber-800">
+                        {stats.surveillance.referAfterAdmit} ราย
+                      </span>
+                    </div>
+                    {stats.surveillance.referDestinations.length > 0 && (
+                      <p className="text-[11px] text-slate-600 pt-1">
+                        ปลายทาง: {stats.surveillance.referDestinations.join(' · ')}
+                      </p>
+                    )}
+                  </div>
+                </div>
+              </section>
+
+              {/* Surveillance Card 4: ผลการรักษา (8 ระดับ) & วันนอนเฉลี่ย */}
+              <section className="bg-white border border-teal-200 rounded-xl overflow-hidden flex flex-col">
+                <div className="bg-teal-800 text-white px-4 py-2.5 flex items-center justify-between gap-2">
+                  <h4 className="text-sm font-bold flex items-center gap-2">
+                    <Stethoscope className="w-4 h-4 text-teal-200 shrink-0" />
+                    ผลการรักษา (8 ระดับ)
+                  </h4>
+                  {stats.surveillance.avgTreatmentDays !== null && (
+                    <span className="text-[11px] font-mono tabular-nums text-teal-100 whitespace-nowrap">
+                      เฉลี่ย {stats.surveillance.avgTreatmentDays.toFixed(1)} วัน
+                    </span>
+                  )}
+                </div>
+                <div className="p-4 space-y-1.5 flex-1 flex flex-col justify-between text-xs">
+                  <div className="space-y-1.5">
+                    {stats.surveillance.treatmentOutcomeItems.map((item) => (
+                      <div
+                        key={item.key}
+                        className="flex items-center justify-between gap-2 pb-1 border-b border-slate-100 last:border-0 last:pb-0"
+                      >
+                        <span
+                          className={
+                            item.isFatal && item.count > 0
+                              ? 'font-semibold text-red-700'
+                              : 'text-slate-700'
+                          }
+                        >
+                          {item.label}
+                        </span>
+                        <span
+                          className={`font-mono tabular-nums font-bold whitespace-nowrap ${
+                            item.isFatal && item.count > 0
+                              ? 'text-red-700'
+                              : item.key === 'recovered' && item.count > 0
+                                ? 'text-emerald-700'
+                                : 'text-slate-900'
+                          }`}
+                        >
+                          {item.count} <span className="font-normal text-slate-500">ราย</span>
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+
+                  <div className="pt-2 border-t border-slate-100 flex items-center justify-between gap-2 text-[11px] text-slate-600">
+                    <span>จำนวนวันรักษาเฉลี่ย</span>
+                    <span className="font-mono tabular-nums font-semibold text-slate-900">
+                      {stats.surveillance.avgTreatmentDays !== null
+                        ? `${stats.surveillance.avgTreatmentDays.toFixed(1)} วัน (${stats.surveillance.treatmentDaysCount} ราย)`
+                        : 'ยังไม่มีข้อมูล'}
+                    </span>
+                  </div>
+                </div>
+              </section>
+            </div>
           </div>
 
           {/* ROW 4: Daily Situation Summary + Prevention Advice + Campaign Motto */}

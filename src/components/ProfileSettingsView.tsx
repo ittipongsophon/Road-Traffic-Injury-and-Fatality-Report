@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Check, Save, Trash2 } from 'lucide-react';
+import { Check, Lock, LogIn, Save, Trash2 } from 'lucide-react';
 import {
   CAMPAIGN_DAYS,
   FIELD_LIMITS,
@@ -10,6 +10,8 @@ import {
 } from '../types/report';
 
 interface ProfileSettingsViewProps {
+  isSignedIn: boolean;
+  onRequestSignIn: () => void;
   profile: UserProfile | null;
   email: string | null | undefined;
   isAdmin: boolean;
@@ -27,6 +29,8 @@ interface ProfileSettingsViewProps {
 }
 
 export function ProfileSettingsView({
+  isSignedIn,
+  onRequestSignIn,
   profile,
   email,
   isAdmin,
@@ -100,8 +104,34 @@ export function ProfileSettingsView({
         </p>
       </div>
 
-      {/* Officer Profile Form */}
-      <form
+      {!isSignedIn ? (
+        <div className="bg-white border border-slate-200 rounded-xl p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="flex items-start gap-3">
+            <div className="p-2.5 bg-blue-50 text-blue-700 rounded-xl shrink-0">
+              <Lock className="w-5 h-5" />
+            </div>
+            <div>
+              <h2 className="text-base font-semibold text-slate-900">
+                เข้าสู่ระบบเจ้าหน้าที่เพื่อแก้ไขข้อมูลและตั้งค่าบัญชี
+              </h2>
+              <p className="text-xs text-slate-600 mt-1 leading-relaxed">
+                ขณะนี้คุณกำลังใช้งานในโหมดดูรายงาน การตั้งค่าบัญชีเจ้าหน้าที่และการจัดการชุดข้อมูลปีใหม่ 2570 สงวนสิทธิ์เฉพาะเจ้าหน้าที่ที่เข้าสู่ระบบแล้วเท่านั้น
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={onRequestSignIn}
+            className="inline-flex items-center justify-center gap-2 px-4 py-2.5 text-sm font-medium text-white bg-blue-700 hover:bg-blue-800 rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+          >
+            <LogIn className="w-4 h-4" />
+            เข้าสู่ระบบเจ้าหน้าที่
+          </button>
+        </div>
+      ) : (
+        <>
+          {/* Officer Profile Form */}
+          <form
         onSubmit={handleSubmit}
         className="bg-white border border-slate-200 rounded-xl p-6 space-y-5"
       >
@@ -258,6 +288,8 @@ export function ProfileSettingsView({
           </p>
         )}
       </div>
+        </>
+      )}
 
       {/* Campaign Schedule Reference */}
       <div className="bg-white border border-slate-200 rounded-xl p-6">

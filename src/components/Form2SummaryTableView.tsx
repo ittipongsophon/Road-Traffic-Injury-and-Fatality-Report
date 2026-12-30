@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Check, Download, Printer, Save } from 'lucide-react';
+import { Check, Download, Lock, Printer, Save } from 'lucide-react';
 import {
   buildForm2DailyRow,
   ER_CAMPAIGN_DAYS,
@@ -13,6 +13,8 @@ interface Form2SummaryTableViewProps {
   shiftMap: Map<string, ErShiftReport>;
   summaryNote: ErSummaryNote | null;
   loading: boolean;
+  isSignedIn: boolean;
+  onRequestSignIn: () => void;
   onSaveRemarks: (remarks: string) => Promise<void>;
 }
 
@@ -25,6 +27,8 @@ export function Form2SummaryTableView({
   shiftMap,
   summaryNote,
   loading,
+  isSignedIn,
+  onRequestSignIn,
   onSaveRemarks,
 }: Form2SummaryTableViewProps) {
   const [remarks, setRemarks] = useState(summaryNote?.remarks || '');
@@ -346,15 +350,26 @@ export function Form2SummaryTableView({
                   บันทึกหมายเหตุแล้ว
                 </span>
               )}
-              <button
-                type="button"
-                onClick={handleSaveRemarks}
-                disabled={savingRemarks}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-slate-700 bg-white border border-slate-300 hover:bg-slate-50 disabled:opacity-60 rounded-lg transition-colors whitespace-nowrap cursor-pointer"
-              >
-                <Save className="w-3.5 h-3.5" />
-                {savingRemarks ? 'กำลังบันทึก...' : 'บันทึกหมายเหตุ'}
-              </button>
+              {isSignedIn ? (
+                <button
+                  type="button"
+                  onClick={handleSaveRemarks}
+                  disabled={savingRemarks}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-slate-700 bg-white border border-slate-300 hover:bg-slate-50 disabled:opacity-60 rounded-lg transition-colors whitespace-nowrap cursor-pointer"
+                >
+                  <Save className="w-3.5 h-3.5" />
+                  {savingRemarks ? 'กำลังบันทึก...' : 'บันทึกหมายเหตุ'}
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={onRequestSignIn}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-blue-700 bg-blue-50 border border-blue-200 hover:bg-blue-100 rounded-lg transition-colors whitespace-nowrap cursor-pointer"
+                >
+                  <Lock className="w-3.5 h-3.5" />
+                  เข้าสู่ระบบเพื่อแก้ไขหมายเหตุ
+                </button>
+              )}
             </div>
           </div>
 
@@ -362,10 +377,19 @@ export function Form2SummaryTableView({
             id="form2-remarks"
             value={remarks}
             onChange={(e) => setRemarks(e.target.value)}
+            readOnly={!isSignedIn}
             maxLength={1000}
             rows={3}
-            placeholder="ระบุหมายเหตุประจำรอบรายงาน เช่น การส่งต่อผู้ป่วยจาก รพช. เหตุการณ์สำคัญ หรือข้อมูลชี้แจงเพิ่มเติม..."
-            className="w-full px-3.5 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-lg focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-600/20 focus:border-blue-600 print:hidden"
+            placeholder={
+              isSignedIn
+                ? 'ระบุหมายเหตุประจำรอบรายงาน เช่น การส่งต่อผู้ป่วยจาก รพช. เหตุการณ์สำคัญ หรือข้อมูลชี้แจงเพิ่มเติม...'
+                : 'ยังไม่มีหมายเหตุ (เฉพาะเจ้าหน้าที่ที่เข้าสู่ระบบเท่านั้นที่สามารถแก้ไขหมายเหตุได้)'
+            }
+            className={`w-full px-3.5 py-2.5 text-sm border border-slate-200 rounded-lg print:hidden ${
+              isSignedIn
+                ? 'bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-600/20 focus:border-blue-600'
+                : 'bg-slate-50/70 text-slate-600 cursor-default focus:outline-none'
+            }`}
           />
           <p className="hidden print:block text-sm text-slate-800 whitespace-pre-wrap min-h-[48px]">
             {remarks || '-'}

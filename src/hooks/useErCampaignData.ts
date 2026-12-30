@@ -58,12 +58,7 @@ export function useErCampaignData(
   }
 
   useEffect(() => {
-    if (!authReady || !uid) {
-      setShifts([]);
-      setCases([]);
-      setSummaryNote(null);
-      setLoadingShifts(false);
-      setLoadingCases(false);
+    if (!authReady) {
       return;
     }
 
@@ -72,9 +67,10 @@ export function useErCampaignData(
 
     const unsubscribes: Array<() => void> = [];
 
-    const shiftQuery = emailVerified
-      ? query(collection(db, 'erShiftReports'), where('visibility', '==', 'agency'), limit(50))
-      : query(collection(db, 'erShiftReports'), where('updatedByUid', '==', uid), limit(50));
+    const shiftQuery =
+      !uid || emailVerified
+        ? query(collection(db, 'erShiftReports'), where('visibility', '==', 'agency'), limit(50))
+        : query(collection(db, 'erShiftReports'), where('updatedByUid', '==', uid), limit(50));
 
     unsubscribes.push(
       onSnapshot(
@@ -98,9 +94,10 @@ export function useErCampaignData(
       ),
     );
 
-    const casesQuery = emailVerified
-      ? query(collection(db, 'erPatientCases'), where('visibility', '==', 'agency'), limit(200))
-      : query(collection(db, 'erPatientCases'), where('reporterUid', '==', uid), limit(200));
+    const casesQuery =
+      !uid || emailVerified
+        ? query(collection(db, 'erPatientCases'), where('visibility', '==', 'agency'), limit(200))
+        : query(collection(db, 'erPatientCases'), where('reporterUid', '==', uid), limit(200));
 
     unsubscribes.push(
       onSnapshot(
@@ -128,9 +125,10 @@ export function useErCampaignData(
       ),
     );
 
-    const noteQuery = emailVerified
-      ? query(collection(db, 'erSummaryNotes'), where('visibility', '==', 'agency'), limit(5))
-      : query(collection(db, 'erSummaryNotes'), where('updatedByUid', '==', uid), limit(5));
+    const noteQuery =
+      !uid || emailVerified
+        ? query(collection(db, 'erSummaryNotes'), where('visibility', '==', 'agency'), limit(5))
+        : query(collection(db, 'erSummaryNotes'), where('updatedByUid', '==', uid), limit(5));
 
     unsubscribes.push(
       onSnapshot(
@@ -220,7 +218,7 @@ export function useErCampaignData(
       const updatedCounts = sanitizeShiftCounts(applyPatientCaseDelta(currentCounts, input, 1));
 
       const batch = writeBatch(db);
-      batch.set(caseRef, {
+      const casePayload: Record<string, unknown> = {
         caseCode: generateErCaseCode(input.campaignDay, input.shiftCode),
         campaignDay: input.campaignDay,
         reportDate,
@@ -234,13 +232,42 @@ export function useErCampaignData(
         transportChannel: input.transportChannel,
         timeSlot: input.timeSlot,
         triageLevel: input.triageLevel,
+        injuredRole: input.injuredRole,
+        roadType: input.roadType,
+        injuredVehicleDetail: input.injuredVehicleDetail,
+        counterpartVehicle: input.counterpartVehicle,
+        transportBy: input.transportBy,
+        referStatus: input.referStatus,
+        treatmentOutcome: input.treatmentOutcome,
         note: sanitizeText(input.note, 300),
         visibility: 'agency',
         reporterName: officerName,
         reporterUid: uid,
         createdAt: serverTimestamp(),
         updatedAt: serverTimestamp(),
-      });
+      };
+
+      const cleanTime = (input.incidentTime || '').trim();
+      if (/^([01][0-9]|2[0-3]):[0-5][0-9]$/.test(cleanTime)) {
+        casePayload.incidentTime = cleanTime;
+      }
+
+      if (typeof input.age === 'number' && Number.isFinite(input.age)) {
+        const clampedAge = Math.max(0, Math.min(120, Math.round(input.age)));
+        casePayload.age = clampedAge;
+      }
+
+      const cleanReferDest = sanitizeText(input.referDestination || '', 100);
+      if (input.referStatus !== 'none' && cleanReferDest) {
+        casePayload.referDestination = cleanReferDest;
+      }
+
+      if (typeof input.treatmentDays === 'number' && Number.isFinite(input.treatmentDays)) {
+        const clampedDays = Math.max(0, Math.min(365, Math.round(input.treatmentDays)));
+        casePayload.treatmentDays = clampedDays;
+      }
+
+      batch.set(caseRef, casePayload);
 
       if (existingShiftSnap.exists()) {
         batch.update(shiftRef, {

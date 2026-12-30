@@ -10,6 +10,33 @@ export type AlcoholCode = 'yes' | 'no' | 'unknown';
 export type TransportChannelCode = 'ems' | 'rescue' | 'self' | 'refer';
 export type TimeSlotCode = '00_06' | '06_12' | '12_18' | '18_24';
 export type TriageLevelCode = 'critical' | 'emergency' | 'urgent' | 'non_urgent';
+export type InjuredRoleCode = 'pedestrian' | 'driver' | 'passenger' | 'unknown';
+export type RoadTypeCode = 'highway' | 'urban' | 'rural' | 'unknown';
+export type DetailedVehicleCode =
+  | 'none'
+  | 'bicycle'
+  | 'tricycle'
+  | 'mc'
+  | 'motor_tricycle'
+  | 'car_taxi'
+  | 'pickup'
+  | 'van'
+  | 'bus_4wheel'
+  | 'truck'
+  | 'large_bus'
+  | 'other'
+  | 'unknown';
+export type TransportByCode = 'self_relative' | 'police' | 'foundation' | 'bls' | 'fr' | 'als';
+export type ReferStatusCode = 'none' | 'before_admit' | 'after_admit';
+export type TreatmentOutcomeCode =
+  | 'unknown'
+  | 'recovered'
+  | 'dead_scene'
+  | 'dead_transit'
+  | 'dead_er'
+  | 'dead_refer'
+  | 'dead_ward_24h'
+  | 'dead_ward_30d';
 
 export interface ErCampaignDay {
   day: number;
@@ -89,6 +116,93 @@ export const TRIAGE_LABELS: Record<TriageLevelCode, string> = {
   non_urgent: 'Non-urgent',
 };
 
+export const INJURED_ROLE_LABELS: Record<InjuredRoleCode, string> = {
+  pedestrian: 'เดินเท้า',
+  driver: 'ผู้ขับขี่',
+  passenger: 'โดยสาร',
+  unknown: 'ไม่ทราบ',
+};
+
+export const ROAD_TYPE_LABELS: Record<RoadTypeCode, string> = {
+  highway: 'ทางหลวง',
+  urban: 'ในเมือง',
+  rural: 'ชนบท',
+  unknown: 'ไม่ทราบ',
+};
+
+export const DETAILED_VEHICLE_LABELS: Record<DetailedVehicleCode, string> = {
+  none: 'ไม่มี',
+  bicycle: 'จักรยาน',
+  tricycle: 'สามล้อถีบ',
+  mc: 'จักรยานยนต์',
+  motor_tricycle: 'สามล้อเครื่อง',
+  car_taxi: 'รถเก๋ง / แท็กซี่',
+  pickup: 'ปิกอัพ',
+  van: 'รถตู้',
+  bus_4wheel: 'รถโดยสาร 4 ล้อ',
+  truck: 'รถบรรทุก',
+  large_bus: 'รถโดยสารใหญ่ / รถเมล์',
+  other: 'อื่น ๆ',
+  unknown: 'ไม่ทราบ',
+};
+
+export const TRANSPORT_BY_LABELS: Record<TransportByCode, string> = {
+  self_relative: 'ผู้ประสบเหตุ/ญาติ',
+  police: 'เจ้าหน้าที่ตำรวจ',
+  foundation: 'มูลนิธิ/อาสาสมัคร',
+  bls: 'หน่วยพื้นฐาน',
+  fr: 'หน่วย FR',
+  als: 'หน่วยขั้นสูง',
+};
+
+export const REFER_STATUS_LABELS: Record<ReferStatusCode, string> = {
+  none: 'ไม่ส่งต่อ',
+  before_admit: 'ส่งต่อก่อน Admit',
+  after_admit: 'ส่งต่อหลัง Admit',
+};
+
+export const TREATMENT_OUTCOME_LABELS: Record<TreatmentOutcomeCode, string> = {
+  unknown: 'ยังไม่ทราบผล',
+  recovered: 'ทุเลา / หาย',
+  dead_scene: 'ตายที่เกิดเหตุ',
+  dead_transit: 'ตายระหว่างนำส่ง',
+  dead_er: 'ตายที่ห้องฉุกเฉิน',
+  dead_refer: 'ตายระหว่างส่งต่อ',
+  dead_ward_24h: 'ตายในตึกภายใน 24 ชม.',
+  dead_ward_30d: 'ตายในตึกหลัง 24 ชม. (30 วัน)',
+};
+
+export function mapDetailedVehicleToFormVehicle(detail: DetailedVehicleCode): ErVehicleCode {
+  if (detail === 'none') return 'pedestrian';
+  if (detail === 'bicycle' || detail === 'tricycle') return 'bicycle';
+  if (detail === 'mc' || detail === 'motor_tricycle') return 'mc';
+  if (detail === 'car_taxi') return 'car';
+  if (detail === 'pickup') return 'pickup';
+  return 'other';
+}
+
+export function mapTransportByToChannel(
+  transportBy: TransportByCode,
+  origin: OriginCode,
+): TransportChannelCode {
+  if (origin === 'refer') return 'refer';
+  if (transportBy === 'als' || transportBy === 'bls') return 'ems';
+  if (transportBy === 'fr' || transportBy === 'foundation' || transportBy === 'police') {
+    return 'rescue';
+  }
+  return 'self';
+}
+
+export function deriveTimeSlotFromTime(timeStr: string): TimeSlotCode | null {
+  const match = /^([01][0-9]|2[0-3]):([0-5][0-9])$/.exec(timeStr.trim());
+  if (!match) return null;
+  const hour = Number(match[1]);
+  if (hour < 6) return '00_06';
+  if (hour < 12) return '06_12';
+  if (hour < 18) return '12_18';
+  return '18_24';
+}
+
 export interface ShiftCounts {
   injuredMale: number;
   injuredFemale: number;
@@ -150,6 +264,17 @@ export interface ErPatientCase {
   transportChannel?: TransportChannelCode;
   timeSlot?: TimeSlotCode;
   triageLevel?: TriageLevelCode;
+  incidentTime?: string;
+  age?: number;
+  injuredRole?: InjuredRoleCode;
+  roadType?: RoadTypeCode;
+  injuredVehicleDetail?: DetailedVehicleCode;
+  counterpartVehicle?: DetailedVehicleCode;
+  transportBy?: TransportByCode;
+  referStatus?: ReferStatusCode;
+  referDestination?: string;
+  treatmentOutcome?: TreatmentOutcomeCode;
+  treatmentDays?: number;
   note: string;
   visibility: 'agency';
   reporterName: string;
@@ -180,6 +305,17 @@ export interface PatientCaseInput {
   transportChannel: TransportChannelCode;
   timeSlot: TimeSlotCode;
   triageLevel: TriageLevelCode;
+  incidentTime?: string;
+  age?: number;
+  injuredRole: InjuredRoleCode;
+  roadType: RoadTypeCode;
+  injuredVehicleDetail: DetailedVehicleCode;
+  counterpartVehicle: DetailedVehicleCode;
+  transportBy: TransportByCode;
+  referStatus: ReferStatusCode;
+  referDestination?: string;
+  treatmentOutcome: TreatmentOutcomeCode;
+  treatmentDays?: number;
   note: string;
 }
 

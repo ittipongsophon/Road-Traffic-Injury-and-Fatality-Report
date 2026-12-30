@@ -2,13 +2,19 @@ import { useMemo, useState } from 'react';
 import { Plus, Trash2 } from 'lucide-react';
 import {
   ALCOHOL_LABELS,
+  DETAILED_VEHICLE_LABELS,
   ER_CAMPAIGN_DAYS,
   ER_SHIFTS,
   ErPatientCase,
+  INJURED_ROLE_LABELS,
   ORIGIN_LABELS,
   OUTCOME_LABELS,
+  REFER_STATUS_LABELS,
+  ROAD_TYPE_LABELS,
   SAFETY_LABELS,
   ShiftCode,
+  TRANSPORT_BY_LABELS,
+  TREATMENT_OUTCOME_LABELS,
   VEHICLE_LABELS,
 } from '../types/erReport';
 
@@ -132,11 +138,11 @@ export function PatientCasesLogView({
               <thead>
                 <tr className="border-b border-slate-200 bg-slate-50 text-xs font-medium text-slate-500">
                   <th className="text-left py-3 px-4 whitespace-nowrap">รหัสเคส</th>
-                  <th className="text-left py-3 px-3 whitespace-nowrap">วัน / เวร</th>
-                  <th className="text-left py-3 px-3 whitespace-nowrap">เพศ / แหล่งที่มา</th>
-                  <th className="text-left py-3 px-3 whitespace-nowrap">สถานะ</th>
-                  <th className="text-left py-3 px-3 whitespace-nowrap">พาหนะ</th>
-                  <th className="text-left py-3 px-3 whitespace-nowrap">มาตรการ / สุรา</th>
+                  <th className="text-left py-3 px-3 whitespace-nowrap">วัน / เวร / เวลา</th>
+                  <th className="text-left py-3 px-3 whitespace-nowrap">ผู้บาดเจ็บ / ถนน</th>
+                  <th className="text-left py-3 px-3 whitespace-nowrap">พาหนะ / คู่กรณี</th>
+                  <th className="text-left py-3 px-3 whitespace-nowrap">การนำส่ง / มาตรการ</th>
+                  <th className="text-left py-3 px-3 whitespace-nowrap">สถานะ / ผลการรักษา</th>
                   <th className="text-left py-3 px-3">บันทึกย่อ</th>
                   <th className="text-right py-3 px-4 whitespace-nowrap">จัดการ</th>
                 </tr>
@@ -149,52 +155,120 @@ export function PatientCasesLogView({
                   const shiftLabel =
                     ER_SHIFTS.find((s) => s.code === item.shiftCode)?.shortLabel || item.shiftCode;
                   const canDelete = isAdmin || currentUid === item.reporterUid;
+                  const vehicleText = item.injuredVehicleDetail
+                    ? DETAILED_VEHICLE_LABELS[item.injuredVehicleDetail]
+                    : VEHICLE_LABELS[item.vehicle];
+                  const counterpartText = item.counterpartVehicle
+                    ? item.counterpartVehicle === 'none'
+                      ? 'ล้มเอง/ไม่มี'
+                      : DETAILED_VEHICLE_LABELS[item.counterpartVehicle]
+                    : null;
 
                   return (
-                    <tr key={item.id} className="hover:bg-slate-50 transition-colors">
+                    <tr key={item.id} className="hover:bg-slate-50 transition-colors align-top">
                       <td className="py-3 px-4 font-mono text-xs text-slate-800 whitespace-nowrap">
                         {item.caseCode}
                       </td>
                       <td className="py-3 px-3 text-xs tabular-nums whitespace-nowrap">
-                        <span className="font-medium text-slate-900">{dayLabel}</span>
-                        <span className="text-slate-400 mx-1.5">·</span>
-                        <span className="text-slate-700">เวร {shiftLabel}</span>
+                        <div className="font-medium text-slate-900">
+                          {dayLabel}
+                          <span className="text-slate-400 mx-1">·</span>
+                          เวร {shiftLabel}
+                        </div>
+                        {item.incidentTime && (
+                          <div className="font-mono text-[11px] text-slate-500 mt-0.5">
+                            เวลา {item.incidentTime} น.
+                          </div>
+                        )}
                       </td>
                       <td className="py-3 px-3 text-xs whitespace-nowrap">
-                        <span className="font-medium text-slate-900">
+                        <div className="font-medium text-slate-900 tabular-nums">
                           {item.gender === 'M' ? 'ชาย (ช)' : 'หญิง (ญ)'}
-                        </span>
-                        <span className="text-slate-400 mx-1.5">·</span>
-                        <span className="text-slate-600">{ORIGIN_LABELS[item.origin]}</span>
-                      </td>
-                      <td className="py-3 px-3 text-xs font-medium whitespace-nowrap">
-                        <span
-                          className={
-                            item.outcome === 'dead'
-                              ? 'text-red-700'
-                              : item.outcome === 'admit'
-                                ? 'text-amber-700'
-                                : 'text-emerald-700'
-                          }
-                        >
-                          {OUTCOME_LABELS[item.outcome]}
-                        </span>
+                          {typeof item.age === 'number' && (
+                            <>
+                              <span className="text-slate-400 mx-1">·</span>
+                              {item.age} ปี
+                            </>
+                          )}
+                          <span className="text-slate-400 mx-1">·</span>
+                          <span className="font-normal text-slate-600">
+                            {ORIGIN_LABELS[item.origin]}
+                          </span>
+                        </div>
+                        {(item.injuredRole || item.roadType) && (
+                          <div className="text-[11px] text-slate-500 mt-0.5">
+                            {item.injuredRole ? INJURED_ROLE_LABELS[item.injuredRole] : ''}
+                            {item.injuredRole && item.roadType ? ' · ' : ''}
+                            {item.roadType ? `ถนน${ROAD_TYPE_LABELS[item.roadType]}` : ''}
+                          </div>
+                        )}
                       </td>
                       <td className="py-3 px-3 text-xs text-slate-800 whitespace-nowrap">
-                        {VEHICLE_LABELS[item.vehicle]}
+                        <div className="font-medium">{vehicleText}</div>
+                        {counterpartText && (
+                          <div className="text-[11px] text-slate-500 mt-0.5">
+                            คู่กรณี: {counterpartText}
+                          </div>
+                        )}
                       </td>
                       <td className="py-3 px-3 text-xs whitespace-nowrap">
-                        <span className="text-slate-700">{SAFETY_LABELS[item.safetyMeasure]}</span>
-                        <span className="text-slate-400 mx-1.5">·</span>
-                        <span
-                          className={
-                            item.alcohol === 'yes' ? 'text-amber-700 font-medium' : 'text-slate-600'
-                          }
-                        >
-                          สุรา: {ALCOHOL_LABELS[item.alcohol]}
-                        </span>
+                        <div>
+                          <span className="text-slate-700">{SAFETY_LABELS[item.safetyMeasure]}</span>
+                          <span className="text-slate-400 mx-1">·</span>
+                          <span
+                            className={
+                              item.alcohol === 'yes'
+                                ? 'text-amber-700 font-medium'
+                                : 'text-slate-600'
+                            }
+                          >
+                            สุรา: {ALCOHOL_LABELS[item.alcohol]}
+                          </span>
+                        </div>
+                        {item.transportBy && (
+                          <div className="text-[11px] text-slate-500 mt-0.5">
+                            นำส่ง: {TRANSPORT_BY_LABELS[item.transportBy]}
+                          </div>
+                        )}
                       </td>
-                      <td className="py-3 px-3 text-xs text-slate-600 max-w-[220px] truncate">
+                      <td className="py-3 px-3 text-xs whitespace-nowrap">
+                        <div className="font-medium">
+                          <span
+                            className={
+                              item.outcome === 'dead'
+                                ? 'text-red-700'
+                                : item.outcome === 'admit'
+                                  ? 'text-amber-700'
+                                  : 'text-emerald-700'
+                            }
+                          >
+                            {OUTCOME_LABELS[item.outcome]}
+                          </span>
+                          {item.treatmentOutcome && (
+                            <span className="text-slate-600 font-normal">
+                              {' '}
+                              · {TREATMENT_OUTCOME_LABELS[item.treatmentOutcome]}
+                            </span>
+                          )}
+                        </div>
+                        {(item.referStatus && item.referStatus !== 'none') ||
+                        typeof item.treatmentDays === 'number' ? (
+                          <div className="text-[11px] text-slate-500 mt-0.5 tabular-nums">
+                            {item.referStatus && item.referStatus !== 'none'
+                              ? `${REFER_STATUS_LABELS[item.referStatus]}${item.referDestination ? ` (${item.referDestination})` : ''}`
+                              : ''}
+                            {item.referStatus &&
+                            item.referStatus !== 'none' &&
+                            typeof item.treatmentDays === 'number'
+                              ? ' · '
+                              : ''}
+                            {typeof item.treatmentDays === 'number'
+                              ? `รักษา ${item.treatmentDays} วัน`
+                              : ''}
+                          </div>
+                        ) : null}
+                      </td>
+                      <td className="py-3 px-3 text-xs text-slate-600 max-w-[200px] truncate">
                         {item.note || '-'}
                       </td>
                       <td className="py-3 px-4 text-right whitespace-nowrap">

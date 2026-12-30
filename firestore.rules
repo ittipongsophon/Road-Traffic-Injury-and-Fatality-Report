@@ -123,6 +123,24 @@ service cloud.firestore {
         data.updatedAt is timestamp;
     }
 
+    function isValidDetailedVehicle(val) {
+      return val in [
+        'none',
+        'bicycle',
+        'tricycle',
+        'mc',
+        'motor_tricycle',
+        'car_taxi',
+        'pickup',
+        'van',
+        'bus_4wheel',
+        'truck',
+        'large_bus',
+        'other',
+        'unknown'
+      ];
+    }
+
     function isValidErPatientCase(data) {
       return data.keys().hasAll([
           'caseCode', 'campaignDay', 'reportDate', 'shiftCode', 'gender',
@@ -133,6 +151,9 @@ service cloud.firestore {
           'caseCode', 'campaignDay', 'reportDate', 'shiftCode', 'gender',
           'origin', 'outcome', 'vehicle', 'safetyMeasure', 'alcohol',
           'transportChannel', 'timeSlot', 'triageLevel',
+          'incidentTime', 'age', 'injuredRole', 'roadType',
+          'injuredVehicleDetail', 'counterpartVehicle', 'transportBy',
+          'referStatus', 'referDestination', 'treatmentOutcome', 'treatmentDays',
           'note', 'visibility', 'reporterName', 'reporterUid', 'createdAt', 'updatedAt'
         ]) &&
         data.caseCode is string && data.caseCode.size() >= 4 && data.caseCode.size() <= 32 &&
@@ -150,6 +171,17 @@ service cloud.firestore {
         (!('transportChannel' in data) || data.transportChannel in ['ems', 'rescue', 'self', 'refer']) &&
         (!('timeSlot' in data) || data.timeSlot in ['00_06', '06_12', '12_18', '18_24']) &&
         (!('triageLevel' in data) || data.triageLevel in ['critical', 'emergency', 'urgent', 'non_urgent']) &&
+        (!('incidentTime' in data) || (data.incidentTime is string && data.incidentTime.size() == 5 && data.incidentTime.matches('^([01][0-9]|2[0-3]):[0-5][0-9]$'))) &&
+        (!('age' in data) || (data.age is int && data.age >= 0 && data.age <= 120)) &&
+        (!('injuredRole' in data) || data.injuredRole in ['pedestrian', 'driver', 'passenger', 'unknown']) &&
+        (!('roadType' in data) || data.roadType in ['highway', 'urban', 'rural', 'unknown']) &&
+        (!('injuredVehicleDetail' in data) || isValidDetailedVehicle(data.injuredVehicleDetail)) &&
+        (!('counterpartVehicle' in data) || isValidDetailedVehicle(data.counterpartVehicle)) &&
+        (!('transportBy' in data) || data.transportBy in ['self_relative', 'police', 'foundation', 'bls', 'fr', 'als']) &&
+        (!('referStatus' in data) || data.referStatus in ['none', 'before_admit', 'after_admit']) &&
+        (!('referDestination' in data) || (data.referDestination is string && data.referDestination.size() <= 100)) &&
+        (!('treatmentOutcome' in data) || data.treatmentOutcome in ['unknown', 'recovered', 'dead_scene', 'dead_transit', 'dead_er', 'dead_refer', 'dead_ward_24h', 'dead_ward_30d']) &&
+        (!('treatmentDays' in data) || (data.treatmentDays is int && data.treatmentDays >= 0 && data.treatmentDays <= 365)) &&
         data.note is string && data.note.size() <= 300 &&
         data.visibility == 'agency' &&
         data.reporterName is string && data.reporterName.size() >= 1 && data.reporterName.size() <= 100 &&
@@ -211,16 +243,14 @@ service cloud.firestore {
 
     // --- Collection: /erShiftReports/{shiftId} ---
     match /erShiftReports/{shiftId} {
-      allow get: if isSignedIn() && isValidId(shiftId) && (
-        existing().updatedByUid == request.auth.uid ||
-        (isVerifiedUser() && existing().visibility == 'agency') ||
+      allow get: if isValidId(shiftId) && (
+        existing().visibility == 'agency' ||
+        (isSignedIn() && existing().updatedByUid == request.auth.uid) ||
         isAdmin()
       );
-      allow list: if isSignedIn() && (
-        existing().updatedByUid == request.auth.uid ||
-        (isVerifiedUser() && existing().visibility == 'agency') ||
-        isAdmin()
-      );
+      allow list: if existing().visibility == 'agency' ||
+        (isSignedIn() && existing().updatedByUid == request.auth.uid) ||
+        isAdmin();
       allow create: if isVerifiedUser() &&
         isValidId(shiftId) &&
         isValidErShiftReport(incoming(), shiftId) &&
@@ -257,16 +287,14 @@ service cloud.firestore {
 
     // --- Collection: /erPatientCases/{caseId} ---
     match /erPatientCases/{caseId} {
-      allow get: if isSignedIn() && isValidId(caseId) && (
-        existing().reporterUid == request.auth.uid ||
-        (isVerifiedUser() && existing().visibility == 'agency') ||
+      allow get: if isValidId(caseId) && (
+        existing().visibility == 'agency' ||
+        (isSignedIn() && existing().reporterUid == request.auth.uid) ||
         isAdmin()
       );
-      allow list: if isSignedIn() && (
-        existing().reporterUid == request.auth.uid ||
-        (isVerifiedUser() && existing().visibility == 'agency') ||
-        isAdmin()
-      );
+      allow list: if existing().visibility == 'agency' ||
+        (isSignedIn() && existing().reporterUid == request.auth.uid) ||
+        isAdmin();
       allow create: if isVerifiedUser() &&
         isValidId(caseId) &&
         isValidErPatientCase(incoming()) &&
@@ -295,16 +323,14 @@ service cloud.firestore {
 
     // --- Collection: /erSummaryNotes/{noteId} ---
     match /erSummaryNotes/{noteId} {
-      allow get: if isSignedIn() && isValidId(noteId) && (
-        existing().updatedByUid == request.auth.uid ||
-        (isVerifiedUser() && existing().visibility == 'agency') ||
+      allow get: if isValidId(noteId) && (
+        existing().visibility == 'agency' ||
+        (isSignedIn() && existing().updatedByUid == request.auth.uid) ||
         isAdmin()
       );
-      allow list: if isSignedIn() && (
-        existing().updatedByUid == request.auth.uid ||
-        (isVerifiedUser() && existing().visibility == 'agency') ||
-        isAdmin()
-      );
+      allow list: if existing().visibility == 'agency' ||
+        (isSignedIn() && existing().updatedByUid == request.auth.uid) ||
+        isAdmin();
       allow create: if isVerifiedUser() &&
         isValidId(noteId) &&
         isValidErSummaryNote(incoming(), noteId) &&

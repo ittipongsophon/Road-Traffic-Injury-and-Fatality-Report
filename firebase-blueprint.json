@@ -336,6 +336,94 @@
       },
       "required": ["noteId", "remarks", "visibility", "updatedByName", "updatedByUid", "createdAt", "updatedAt"]
     },
+    "EmsDispatchReport": {
+      "title": "EmsDispatchReport",
+      "description": "1669 EMS dispatch & response unit daily shift summary (7 days x D/M/A).",
+      "type": "object",
+      "properties": {
+        "shiftId": {
+          "type": "string",
+          "minLength": 12,
+          "maxLength": 12,
+          "pattern": "^25(69|70)-(12|01)-[0-3][0-9]_(D|M|A)$"
+        },
+        "campaignDay": { "type": "integer" },
+        "reportDate": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^25(69|70)-(12|01)-[0-3][0-9]$"
+        },
+        "shiftCode": {
+          "type": "string",
+          "enum": ["D", "M", "A"]
+        },
+        "buriramAlsTraumaOut": { "type": "integer" },
+        "buriramAlsTraumaAdmit": { "type": "integer" },
+        "buriramAlsNonTraumaOut": { "type": "integer" },
+        "buriramAlsNonTraumaAdmit": { "type": "integer" },
+        "blsTraumaOut": { "type": "integer" },
+        "blsTraumaAdmit": { "type": "integer" },
+        "blsNonTraumaOut": { "type": "integer" },
+        "blsNonTraumaAdmit": { "type": "integer" },
+        "frTraumaOut": { "type": "integer" },
+        "frTraumaAdmit": { "type": "integer" },
+        "frNonTraumaOut": { "type": "integer" },
+        "frNonTraumaAdmit": { "type": "integer" },
+        "communityAls": { "type": "integer" },
+        "communityBls": { "type": "integer" },
+        "communityFr": { "type": "integer" },
+        "call1669": { "type": "integer" },
+        "radioReceive": { "type": "integer" },
+        "otherProvinceCall": { "type": "integer" },
+        "otherIncidentCall": { "type": "integer" },
+        "referAndWardCoord": { "type": "integer" },
+        "totalCaseReports": { "type": "integer" },
+        "coordCommunityRadio": { "type": "integer" },
+        "coordRescueRadio": { "type": "integer" },
+        "coordPhone": { "type": "integer" },
+        "coordOtherPhone": { "type": "integer" },
+        "prankCall": { "type": "integer" },
+        "duplicateCall": { "type": "integer" },
+        "fireIncident": { "type": "integer" },
+        "drowningIncident": { "type": "integer" },
+        "massCasualtyIncident": { "type": "integer" },
+        "summarizerName": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 60
+        },
+        "visibility": {
+          "type": "string",
+          "enum": ["agency"]
+        },
+        "updatedByName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "updatedByUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "shiftId", "campaignDay", "reportDate", "shiftCode",
+        "buriramAlsTraumaOut", "buriramAlsTraumaAdmit", "buriramAlsNonTraumaOut", "buriramAlsNonTraumaAdmit",
+        "blsTraumaOut", "blsTraumaAdmit", "blsNonTraumaOut", "blsNonTraumaAdmit",
+        "frTraumaOut", "frTraumaAdmit", "frNonTraumaOut", "frNonTraumaAdmit",
+        "communityAls", "communityBls", "communityFr",
+        "call1669", "radioReceive", "otherProvinceCall", "otherIncidentCall",
+        "referAndWardCoord", "totalCaseReports", "coordCommunityRadio", "coordRescueRadio",
+        "coordPhone", "coordOtherPhone", "prankCall", "duplicateCall",
+        "fireIncident", "drowningIncident", "massCasualtyIncident", "summarizerName",
+        "visibility", "updatedByName", "updatedByUid", "createdAt", "updatedAt"
+      ]
+    },
     "AdminRecord": {
       "title": "AdminRecord",
       "description": "Server-managed list of administrators.",
@@ -371,6 +459,10 @@
     "/erSummaryNotes/{noteId}": {
       "schema": { "$ref": "#/entities/ErSummaryNote" },
       "description": "Summary remarks note displayed below Form 2."
+    },
+    "/emsDispatchReports/{shiftId}": {
+      "schema": { "$ref": "#/entities/EmsDispatchReport" },
+      "description": "21 shift dispatch & unit response documents (7 days x D/M/A) for 1669 EMS operations."
     }
   }
 }

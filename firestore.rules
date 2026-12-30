@@ -206,6 +206,61 @@ service cloud.firestore {
         data.updatedAt is timestamp;
     }
 
+    function isValidEmsDispatchReport(data, shiftId) {
+      return data.keys().hasAll([
+          'shiftId', 'campaignDay', 'reportDate', 'shiftCode',
+          'buriramAlsTraumaOut', 'buriramAlsTraumaAdmit', 'buriramAlsNonTraumaOut', 'buriramAlsNonTraumaAdmit',
+          'blsTraumaOut', 'blsTraumaAdmit', 'blsNonTraumaOut', 'blsNonTraumaAdmit',
+          'frTraumaOut', 'frTraumaAdmit', 'frNonTraumaOut', 'frNonTraumaAdmit',
+          'communityAls', 'communityBls', 'communityFr',
+          'call1669', 'radioReceive', 'otherProvinceCall', 'otherIncidentCall',
+          'referAndWardCoord', 'totalCaseReports', 'coordCommunityRadio', 'coordRescueRadio',
+          'coordPhone', 'coordOtherPhone', 'prankCall', 'duplicateCall',
+          'fireIncident', 'drowningIncident', 'massCasualtyIncident', 'summarizerName',
+          'visibility', 'updatedByName', 'updatedByUid', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'shiftId', 'campaignDay', 'reportDate', 'shiftCode',
+          'buriramAlsTraumaOut', 'buriramAlsTraumaAdmit', 'buriramAlsNonTraumaOut', 'buriramAlsNonTraumaAdmit',
+          'blsTraumaOut', 'blsTraumaAdmit', 'blsNonTraumaOut', 'blsNonTraumaAdmit',
+          'frTraumaOut', 'frTraumaAdmit', 'frNonTraumaOut', 'frNonTraumaAdmit',
+          'communityAls', 'communityBls', 'communityFr',
+          'call1669', 'radioReceive', 'otherProvinceCall', 'otherIncidentCall',
+          'referAndWardCoord', 'totalCaseReports', 'coordCommunityRadio', 'coordRescueRadio',
+          'coordPhone', 'coordOtherPhone', 'prankCall', 'duplicateCall',
+          'fireIncident', 'drowningIncident', 'massCasualtyIncident', 'summarizerName',
+          'visibility', 'updatedByName', 'updatedByUid', 'createdAt', 'updatedAt'
+        ]) &&
+        data.shiftId is string && data.shiftId == shiftId &&
+        data.shiftId.size() == 12 &&
+        data.shiftId.matches('^25(69|70)-(12|01)-[0-3][0-9]_(D|M|A)$') &&
+        data.campaignDay is int && data.campaignDay >= 1 && data.campaignDay <= 7 &&
+        data.reportDate is string && data.reportDate.size() == 10 &&
+        data.reportDate.matches('^25(69|70)-(12|01)-[0-3][0-9]$') &&
+        data.shiftCode in ['D', 'M', 'A'] &&
+        isCount(data.buriramAlsTraumaOut) && isCount(data.buriramAlsTraumaAdmit) &&
+        isCount(data.buriramAlsNonTraumaOut) && isCount(data.buriramAlsNonTraumaAdmit) &&
+        isCount(data.blsTraumaOut) && isCount(data.blsTraumaAdmit) &&
+        isCount(data.blsNonTraumaOut) && isCount(data.blsNonTraumaAdmit) &&
+        isCount(data.frTraumaOut) && isCount(data.frTraumaAdmit) &&
+        isCount(data.frNonTraumaOut) && isCount(data.frNonTraumaAdmit) &&
+        isCount(data.communityAls) && isCount(data.communityBls) && isCount(data.communityFr) &&
+        isCount(data.call1669) && isCount(data.radioReceive) &&
+        isCount(data.otherProvinceCall) && isCount(data.otherIncidentCall) &&
+        isCount(data.referAndWardCoord) && isCount(data.totalCaseReports) &&
+        isCount(data.coordCommunityRadio) && isCount(data.coordRescueRadio) &&
+        isCount(data.coordPhone) && isCount(data.coordOtherPhone) &&
+        isCount(data.prankCall) && isCount(data.duplicateCall) &&
+        isCount(data.fireIncident) && isCount(data.drowningIncident) &&
+        isCount(data.massCasualtyIncident) &&
+        data.summarizerName is string && data.summarizerName.size() <= 60 &&
+        data.visibility == 'agency' &&
+        data.updatedByName is string && data.updatedByName.size() >= 1 && data.updatedByName.size() <= 100 &&
+        data.updatedByUid is string && isValidId(data.updatedByUid) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
     // --- Collection: /users/{userId} (PII strictly isolated) ---
     match /users/{userId} {
       allow get: if isSignedIn() && isValidId(userId) && (isOwner(userId) || isAdmin());
@@ -353,6 +408,51 @@ service cloud.firestore {
           )
         );
       allow delete: if isAdmin() && isValidId(noteId);
+    }
+
+    // --- Collection: /emsDispatchReports/{shiftId} ---
+    match /emsDispatchReports/{shiftId} {
+      allow get: if isValidId(shiftId) && (
+        existing().visibility == 'agency' ||
+        (isSignedIn() && existing().updatedByUid == request.auth.uid) ||
+        isAdmin()
+      );
+      allow list: if existing().visibility == 'agency' ||
+        (isSignedIn() && existing().updatedByUid == request.auth.uid) ||
+        isAdmin();
+      allow create: if isVerifiedUser() &&
+        isValidId(shiftId) &&
+        isValidEmsDispatchReport(incoming(), shiftId) &&
+        incoming().updatedByUid == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser() &&
+        isValidId(shiftId) &&
+        isValidEmsDispatchReport(incoming(), shiftId) &&
+        incoming().shiftId == existing().shiftId &&
+        incoming().campaignDay == existing().campaignDay &&
+        incoming().reportDate == existing().reportDate &&
+        incoming().shiftCode == existing().shiftCode &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().updatedByUid == request.auth.uid && (
+          isAdmin() ||
+          (
+            existing().visibility == 'agency' &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'buriramAlsTraumaOut', 'buriramAlsTraumaAdmit', 'buriramAlsNonTraumaOut', 'buriramAlsNonTraumaAdmit',
+              'blsTraumaOut', 'blsTraumaAdmit', 'blsNonTraumaOut', 'blsNonTraumaAdmit',
+              'frTraumaOut', 'frTraumaAdmit', 'frNonTraumaOut', 'frNonTraumaAdmit',
+              'communityAls', 'communityBls', 'communityFr',
+              'call1669', 'radioReceive', 'otherProvinceCall', 'otherIncidentCall',
+              'referAndWardCoord', 'totalCaseReports', 'coordCommunityRadio', 'coordRescueRadio',
+              'coordPhone', 'coordOtherPhone', 'prankCall', 'duplicateCall',
+              'fireIncident', 'drowningIncident', 'massCasualtyIncident', 'summarizerName',
+              'updatedByName', 'updatedByUid', 'updatedAt'
+            ])
+          )
+        );
+      allow delete: if isAdmin() && isValidId(shiftId);
     }
   }
 }

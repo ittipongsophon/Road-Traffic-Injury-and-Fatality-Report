@@ -9,6 +9,17 @@ import {
   ShiftCounts,
   sumShiftCounts,
 } from '../types/erReport';
+import {
+  computeEmsCallStatTotal,
+  computeEmsUnitsGrandTotal,
+  computeMueangEmsTotals,
+  createEmptyEmsDispatchCounts,
+  EMS_CALL_STAT_ROWS,
+  EMS_PAPER_SHIFTS,
+  EmsDispatchCounts,
+  EmsDispatchReport,
+  sumEmsDispatchCounts,
+} from '../types/emsDispatch';
 
 function escapeCsv(val: string | number): string {
   const str = String(val ?? '');
@@ -249,4 +260,72 @@ export function exportForm2ToCsv(shiftMap: Map<string, ErShiftReport>, remarks: 
   }
 
   downloadCsv('ตารางสรุปยอดรายวัน-ปีใหม่2570-รพ.บุรีรัมย์.csv', rows);
+}
+
+export function exportEmsDispatchToCsv(dispatchMap: Map<string, EmsDispatchReport>) {
+  const columns: Array<{ label: string; report?: EmsDispatchReport; counts: EmsDispatchCounts }> = [];
+  for (const day of ER_CAMPAIGN_DAYS) {
+    for (const shift of EMS_PAPER_SHIFTS) {
+      const report = dispatchMap.get(getShiftId(day.dateCode, shift.code));
+      columns.push({
+        label: `${day.shortLabel} (${shift.shortLabel})`,
+        report,
+        counts: report || createEmptyEmsDispatchCounts(),
+      });
+    }
+  }
+  const grand = sumEmsDispatchCounts(columns.map((c) => c.counts));
+
+  const headerDate = ['หน่วยบริการ', 'หมวด', 'รายการ', ...columns.map((c) => c.label), 'รวมทั้งหมด'];
+
+  const buildRow = (
+    unit: string,
+    sub: string,
+    detail: string,
+    getter: (c: EmsDispatchCounts) => number,
+  ): Array<string | number> => [
+    unit,
+    sub,
+    detail,
+    ...columns.map((col) => getter(col.counts)),
+    getter(grand),
+  ];
+
+  const rows: Array<Array<string | number>> = [
+    ['ตารางสถิติออกเหตุหน่วยบริการและศูนย์รับแจ้งเหตุ 1669 เทศกาลปีใหม่ 2570 (รพ.บุรีรัมย์)'],
+    headerDate,
+    buildRow('รพ.บุรีรัมย์ ALS', 'T', 'ออก', (c) => c.buriramAlsTraumaOut),
+    buildRow('รพ.บุรีรัมย์ ALS', 'T', 'Admit', (c) => c.buriramAlsTraumaAdmit),
+    buildRow('รพ.บุรีรัมย์ ALS', 'N', 'ออก', (c) => c.buriramAlsNonTraumaOut),
+    buildRow('รพ.บุรีรัมย์ ALS', 'N', 'Admit', (c) => c.buriramAlsNonTraumaAdmit),
+    buildRow('หน่วยกู้ชีพ BLS', 'T', 'ออก', (c) => c.blsTraumaOut),
+    buildRow('หน่วยกู้ชีพ BLS', 'T', 'Admit', (c) => c.blsTraumaAdmit),
+    buildRow('หน่วยกู้ชีพ BLS', 'N', 'ออก', (c) => c.blsNonTraumaOut),
+    buildRow('หน่วยกู้ชีพ BLS', 'N', 'Admit', (c) => c.blsNonTraumaAdmit),
+    buildRow('หน่วยกู้ชีพ FR', 'T', 'ออก', (c) => c.frTraumaOut),
+    buildRow('หน่วยกู้ชีพ FR', 'T', 'Admit', (c) => c.frTraumaAdmit),
+    buildRow('หน่วยกู้ชีพ FR', 'N', 'ออก', (c) => c.frNonTraumaOut),
+    buildRow('หน่วยกู้ชีพ FR', 'N', 'Admit', (c) => c.frNonTraumaAdmit),
+    buildRow('รวม อำเภอเมือง', 'T', 'ออก', (c) => computeMueangEmsTotals(c).traumaOut),
+    buildRow('รวม อำเภอเมือง', 'T', 'Admit', (c) => computeMueangEmsTotals(c).traumaAdmit),
+    buildRow('รวม อำเภอเมือง', 'N', 'ออก', (c) => computeMueangEmsTotals(c).nonTraumaOut),
+    buildRow('รวม อำเภอเมือง', 'N', 'Admit', (c) => computeMueangEmsTotals(c).nonTraumaAdmit),
+    buildRow('รพช', 'ALS', '', (c) => c.communityAls),
+    buildRow('รพช', 'BLS', '', (c) => c.communityBls),
+    buildRow('รพช', 'FR', '', (c) => c.communityFr),
+    buildRow('รวมทั้งหมด (ออกเหตุ)', '', '', (c) => computeEmsUnitsGrandTotal(c)),
+    ...EMS_CALL_STAT_ROWS.map((statRow) =>
+      buildRow(statRow.label, '', '', (c) => c[statRow.key]),
+    ),
+    buildRow('รวมทั้งหมด (สถิติ 1669)', '', '', (c) => computeEmsCallStatTotal(c)),
+    [
+      'ผู้สรุป',
+      '',
+      '',
+      ...columns.map((col) => col.report?.summarizerName || ''),
+      '',
+    ],
+  ];
+
+  downloadCsv('ตาราง1669-ออกเหตุหน่วยบริการ-ปีใหม่2570-รพ.บุรีรัมย์.csv', rows);
 }

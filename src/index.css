@@ -23,13 +23,17 @@
 }
 
 @page {
-  size: A4 landscape;
-  margin: 10mm;
+  size: A4 portrait;
+  margin: 8mm;
 }
 
 @media print {
   .no-print {
     display: none !important;
+  }
+  .pdf-avoid-break {
+    break-inside: avoid;
+    page-break-inside: avoid;
   }
   body {
     background: #ffffff !important;

@@ -17,6 +17,7 @@ interface ProfileSettingsViewProps {
   isAdmin: boolean;
   shiftsCount: number;
   casesCount: number;
+  emsDispatchCount?: number;
   hasSummaryRemarks: boolean;
   clearing: boolean;
   onSaveProfile: (input: {
@@ -36,6 +37,7 @@ export function ProfileSettingsView({
   isAdmin,
   shiftsCount,
   casesCount,
+  emsDispatchCount = 0,
   hasSummaryRemarks,
   clearing,
   onSaveProfile,
@@ -85,7 +87,8 @@ export function ProfileSettingsView({
     }
   };
 
-  const hasDataToClear = shiftsCount > 0 || casesCount > 0 || hasSummaryRemarks;
+  const hasDataToClear =
+    shiftsCount > 0 || casesCount > 0 || emsDispatchCount > 0 || hasSummaryRemarks;
 
   const handleClearAll = async () => {
     setClearedNotice(false);
@@ -243,11 +246,15 @@ export function ProfileSettingsView({
               <span className="font-mono font-medium text-slate-900 tabular-nums">
                 {shiftsCount}
               </span>{' '}
-              เวร และ{' '}
+              เวร,{' '}
               <span className="font-mono font-medium text-slate-900 tabular-nums">
                 {casesCount}
               </span>{' '}
-              เคสรายบุคคล (การล้างข้อมูลจะไม่กระทบข้อมูลอ้างอิงปีใหม่ 2569)
+              เคสรายบุคคล และ{' '}
+              <span className="font-mono font-medium text-slate-900 tabular-nums">
+                {emsDispatchCount}
+              </span>{' '}
+              เวร 1669 (การล้างข้อมูลจะไม่กระทบข้อมูลอ้างอิงปีใหม่ 2569)
             </p>
           </div>
           {!confirmClear ? (

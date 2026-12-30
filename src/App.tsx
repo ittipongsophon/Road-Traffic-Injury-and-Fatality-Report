@@ -8,13 +8,16 @@ import {
   LogOut,
   Menu,
   Plus,
+  Radio,
   Settings,
+  Stethoscope,
   Table2,
   X,
 } from 'lucide-react';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { OfficerSignInModal } from './components/OfficerSignInModal';
+import { EdCombinedDashboard } from './components/EdCombinedDashboard';
 import { ErOverviewDashboard } from './components/ErOverviewDashboard';
 import { Form1ShiftTableView } from './components/Form1ShiftTableView';
 import { Form2SummaryTableView } from './components/Form2SummaryTableView';
@@ -23,7 +26,11 @@ import { Ny2569ComparisonView } from './components/Ny2569ComparisonView';
 import { ProfileSettingsView } from './components/ProfileSettingsView';
 import { ShiftEditModal } from './components/ShiftEditModal';
 import { PatientCaseModal } from './components/PatientCaseModal';
+import { EmsDispatchDashboard } from './components/EmsDispatchDashboard';
+import { EmsDispatchTableView } from './components/EmsDispatchTableView';
+import { EmsDispatchEditModal } from './components/EmsDispatchEditModal';
 import { useErCampaignData } from './hooks/useErCampaignData';
+import { useEmsDispatchData } from './hooks/useEmsDispatchData';
 import { HOSPITAL_LOGO_URL } from './lib/assets';
 import {
   createEmptyShiftCounts,
@@ -31,22 +38,43 @@ import {
   getShiftId,
   ShiftCode,
 } from './types/erReport';
+import { createEmptyEmsDispatchCounts } from './types/emsDispatch';
 
-type ActiveTab = 'overview' | 'form1' | 'form2' | 'ny2569' | 'cases' | 'settings';
+type ActiveTab =
+  | 'combined'
+  | 'overview'
+  | 'form1'
+  | 'form2'
+  | 'ems1669'
+  | 'ny2569'
+  | 'cases'
+  | 'settings';
 
 const NAV_ITEMS: Array<{ id: ActiveTab; label: string; icon: typeof LayoutDashboard }> = [
-  { id: 'overview', label: 'ภาพรวมและกราฟ', icon: LayoutDashboard },
+  {
+    id: 'combined',
+    label: 'เวชศาสตร์ฉุกเฉิน โรงพยาบาลบุรีรัมย์ (แดชบอร์ดรวม)',
+    icon: Stethoscope,
+  },
+  { id: 'overview', label: 'ภาพรวมและกราฟ ER อุบัติเหตุจราจร', icon: LayoutDashboard },
   { id: 'form1', label: 'ตารางที่ 1 (รายเวร ด/ช/บ)', icon: Table2 },
   { id: 'form2', label: 'ตารางที่ 2 (สรุป รพ.บุรีรัมย์)', icon: FileSpreadsheet },
+  {
+    id: 'ems1669',
+    label: 'สรุปงานบริการการแพทย์ฉุกเฉินและศูนย์รับแจ้งเหตุและสั่งการ โรงพยาบาลบุรีรัมย์',
+    icon: Radio,
+  },
   { id: 'ny2569', label: 'ข้อมูลปี 2569 / เปรียบเทียบ', icon: History },
   { id: 'cases', label: 'ทะเบียนรายเคส (+1)', icon: ClipboardList },
   { id: 'settings', label: 'ตั้งค่าและจัดการข้อมูล', icon: Settings },
 ];
 
 const TAB_BREADCRUMB: Record<ActiveTab, string> = {
-  overview: 'ภาพรวมผู้ป่วยอุบัติเหตุจราจร',
+  combined: 'เวชศาสตร์ฉุกเฉิน โรงพยาบาลบุรีรัมย์ · EMERGENCY DEPARTMENT BURIRAM HOSPITAL',
+  overview: 'ภาพรวมผู้ป่วยอุบัติเหตุจราจร (ER)',
   form1: 'ตารางที่ 1 · ตารางสรุปผู้ป่วยรายเวร (ด/ช/บ)',
   form2: 'ตารางที่ 2 · ตารางสรุปยอด รพ.บุรีรัมย์',
+  ems1669: 'สรุปงานบริการการแพทย์ฉุกเฉินและศูนย์รับแจ้งเหตุและสั่งการ โรงพยาบาลบุรีรัมย์',
   ny2569: 'ข้อมูลปีใหม่ 2569 และเปรียบเทียบปี 2570',
   cases: 'ทะเบียนบันทึกรายเคสผู้ป่วย',
   settings: 'ตั้งค่าเจ้าหน้าที่และชุดข้อมูล',
@@ -55,6 +83,7 @@ const TAB_BREADCRUMB: Record<ActiveTab, string> = {
 type PendingAuthAction =
   | { type: 'newCase' }
   | { type: 'editShift'; day: number; shiftCode: ShiftCode }
+  | { type: 'editEmsDispatch'; day: number; shiftCode: ShiftCode }
   | null;
 
 function WorkspaceApp() {
@@ -71,7 +100,8 @@ function WorkspaceApp() {
     saveProfile,
   } = useAuth();
 
-  const [activeTab, setActiveTab] = useState<ActiveTab>('overview');
+  const [activeTab, setActiveTab] = useState<ActiveTab>('combined');
+  const [emsViewMode, setEmsViewMode] = useState<'dashboard' | 'table'>('dashboard');
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [caseModalOpen, setCaseModalOpen] = useState(false);
   const [signInModalOpen, setSignInModalOpen] = useState(false);
@@ -81,6 +111,10 @@ function WorkspaceApp() {
   const [editingShift, setEditingShift] = useState<{ day: number; shiftCode: ShiftCode } | null>(
     null,
   );
+  const [editingEmsDispatch, setEditingEmsDispatch] = useState<{
+    day: number;
+    shiftCode: ShiftCode;
+  } | null>(null);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
   const showToast = (msg: string) => {
@@ -103,6 +137,8 @@ function WorkspaceApp() {
         setCaseModalOpen(true);
       } else if (action.type === 'editShift') {
         setEditingShift({ day: action.day, shiftCode: action.shiftCode });
+      } else if (action.type === 'editEmsDispatch') {
+        setEditingEmsDispatch({ day: action.day, shiftCode: action.shiftCode });
       }
     }
   }, [user, signInModalOpen, pendingAction]);
@@ -133,6 +169,21 @@ function WorkspaceApp() {
     setEditingShift({ day, shiftCode });
   };
 
+  const handleEditEmsDispatch = (day: number, shiftCode: ShiftCode) => {
+    if (!user) {
+      openSignInPrompt(
+        'บันทึกหรือแก้ไขข้อมูลสรุปงานบริการการแพทย์ฉุกเฉินและศูนย์รับแจ้งเหตุและสั่งการ โรงพยาบาลบุรีรัมย์',
+        {
+          type: 'editEmsDispatch',
+          day,
+          shiftCode,
+        },
+      );
+      return;
+    }
+    setEditingEmsDispatch({ day, shiftCode });
+  };
+
   const {
     shifts,
     shiftMap,
@@ -146,6 +197,14 @@ function WorkspaceApp() {
     saveSummaryRemarks,
     clearAll2570Data,
   } = useErCampaignData(authReady, user?.uid, Boolean(user?.emailVerified), profile);
+
+  const {
+    dispatchReports,
+    dispatchMap,
+    loadingDispatch,
+    saveEmsDispatchShift,
+    clearEmsDispatchData,
+  } = useEmsDispatchData(authReady, user?.uid, Boolean(user?.emailVerified), profile);
 
   if (!authReady) {
     return (
@@ -162,6 +221,12 @@ function WorkspaceApp() {
     ? shiftMap.get(getShiftId(getErDateCodeForDay(editingShift.day), editingShift.shiftCode)) ||
       createEmptyShiftCounts()
     : createEmptyShiftCounts();
+
+  const editingEmsReport = editingEmsDispatch
+    ? dispatchMap.get(
+        getShiftId(getErDateCodeForDay(editingEmsDispatch.day), editingEmsDispatch.shiftCode),
+      )
+    : undefined;
 
   return (
     <div className="min-h-screen bg-slate-50 flex">
@@ -184,14 +249,14 @@ function WorkspaceApp() {
                 key={item.id}
                 type="button"
                 onClick={() => setActiveTab(item.id)}
-                className={`w-full flex items-center gap-3 px-3 py-2.5 text-sm font-medium rounded-lg transition-colors whitespace-nowrap cursor-pointer ${
+                className={`w-full flex items-start gap-3 px-3 py-2.5 text-sm font-medium text-left leading-snug rounded-lg transition-colors cursor-pointer ${
                   active
                     ? 'bg-slate-900 text-white'
                     : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
                 }`}
               >
-                <Icon className="w-4 h-4 shrink-0" />
-                <span className="truncate">{item.label}</span>
+                <Icon className="w-4 h-4 shrink-0 mt-0.5" />
+                <span>{item.label}</span>
               </button>
             );
           })}
@@ -273,14 +338,14 @@ function WorkspaceApp() {
                       setActiveTab(item.id);
                       setMobileMenuOpen(false);
                     }}
-                    className={`w-full flex items-center gap-3 px-3 py-2.5 text-sm font-medium rounded-lg whitespace-nowrap ${
+                    className={`w-full flex items-start gap-3 px-3 py-2.5 text-sm font-medium text-left leading-snug rounded-lg ${
                       active
                         ? 'bg-slate-900 text-white'
                         : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
                     }`}
                   >
-                    <Icon className="w-4 h-4 shrink-0" />
-                    <span className="truncate">{item.label}</span>
+                    <Icon className="w-4 h-4 shrink-0 mt-0.5" />
+                    <span>{item.label}</span>
                   </button>
                 );
               })}
@@ -364,6 +429,19 @@ function WorkspaceApp() {
         )}
 
         <main className="flex-1 p-4 sm:p-6 lg:p-8 max-w-[1600px] w-full mx-auto print:p-0 print:max-w-none">
+          {activeTab === 'combined' && (
+            <EdCombinedDashboard
+              shifts={shifts}
+              shiftMap={shiftMap}
+              cases={cases}
+              dispatchMap={dispatchMap}
+              loading={loading || loadingDispatch}
+              onOpenNewCase={handleOpenNewCase}
+              onOpenEmsEntry={() => handleEditEmsDispatch(1, 'M')}
+              onNavigateTab={(tab) => setActiveTab(tab)}
+            />
+          )}
+
           {activeTab === 'overview' && (
             <ErOverviewDashboard
               shifts={shifts}
@@ -402,6 +480,23 @@ function WorkspaceApp() {
             />
           )}
 
+          {activeTab === 'ems1669' &&
+            (emsViewMode === 'dashboard' ? (
+              <EmsDispatchDashboard
+                dispatchMap={dispatchMap}
+                loading={loadingDispatch}
+                onEditShift={handleEditEmsDispatch}
+                onSwitchToTable={() => setEmsViewMode('table')}
+              />
+            ) : (
+              <EmsDispatchTableView
+                dispatchMap={dispatchMap}
+                loading={loadingDispatch}
+                onEditShift={handleEditEmsDispatch}
+                onSwitchToDashboard={() => setEmsViewMode('dashboard')}
+              />
+            ))}
+
           {activeTab === 'ny2569' && (
             <Ny2569ComparisonView shifts2570={shifts} shiftMap2570={shiftMap} />
           )}
@@ -433,6 +528,7 @@ function WorkspaceApp() {
               isAdmin={isAdmin}
               shiftsCount={shifts.length}
               casesCount={cases.length}
+              emsDispatchCount={dispatchReports.length}
               hasSummaryRemarks={Boolean(summaryNote?.remarks?.trim())}
               clearing={clearing}
               onSaveProfile={saveProfile}
@@ -441,7 +537,7 @@ function WorkspaceApp() {
                   openSignInPrompt('ล้างข้อมูลรอบเทศกาลปีใหม่ 2570');
                   return;
                 }
-                await clearAll2570Data(isAdmin);
+                await Promise.all([clearAll2570Data(isAdmin), clearEmsDispatchData(isAdmin)]);
                 showToast('ล้างข้อมูลรอบเทศกาลปีใหม่ 2570 ทั้งหมดเรียบร้อยแล้ว');
               }}
             />
@@ -481,6 +577,21 @@ function WorkspaceApp() {
         onSave={async (day, shiftCode, counts) => {
           await saveShiftReport(day, shiftCode, counts);
           showToast('บันทึกยอดประจำเวรและคำนวณตารางสรุปใหม่แล้ว');
+        }}
+      />
+
+      <EmsDispatchEditModal
+        open={Boolean(editingEmsDispatch)}
+        campaignDay={editingEmsDispatch?.day ?? 1}
+        shiftCode={editingEmsDispatch?.shiftCode ?? 'M'}
+        initialCounts={editingEmsReport || createEmptyEmsDispatchCounts()}
+        initialSummarizerName={editingEmsReport?.summarizerName || ''}
+        onClose={() => setEditingEmsDispatch(null)}
+        onSave={async (day, shiftCode, input) => {
+          await saveEmsDispatchShift(day, shiftCode, input);
+          showToast(
+            'บันทึกข้อมูลสรุปงานบริการการแพทย์ฉุกเฉินและศูนย์รับแจ้งเหตุและสั่งการ โรงพยาบาลบุรีรัมย์เรียบร้อยแล้ว',
+          );
         }}
       />
     </div>

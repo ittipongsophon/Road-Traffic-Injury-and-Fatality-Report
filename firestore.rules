@@ -299,6 +299,7 @@ service cloud.firestore {
     // --- Collection: /erShiftReports/{shiftId} ---
     match /erShiftReports/{shiftId} {
       allow get: if isValidId(shiftId) && (
+        (isSignedIn() && resource == null) ||
         existing().visibility == 'agency' ||
         (isSignedIn() && existing().updatedByUid == request.auth.uid) ||
         isAdmin()
@@ -343,6 +344,7 @@ service cloud.firestore {
     // --- Collection: /erPatientCases/{caseId} ---
     match /erPatientCases/{caseId} {
       allow get: if isValidId(caseId) && (
+        (isSignedIn() && resource == null) ||
         existing().visibility == 'agency' ||
         (isSignedIn() && existing().reporterUid == request.auth.uid) ||
         isAdmin()
@@ -379,6 +381,7 @@ service cloud.firestore {
     // --- Collection: /erSummaryNotes/{noteId} ---
     match /erSummaryNotes/{noteId} {
       allow get: if isValidId(noteId) && (
+        (isSignedIn() && resource == null) ||
         existing().visibility == 'agency' ||
         (isSignedIn() && existing().updatedByUid == request.auth.uid) ||
         isAdmin()
@@ -413,6 +416,7 @@ service cloud.firestore {
     // --- Collection: /emsDispatchReports/{shiftId} ---
     match /emsDispatchReports/{shiftId} {
       allow get: if isValidId(shiftId) && (
+        (isSignedIn() && resource == null) ||
         existing().visibility == 'agency' ||
         (isSignedIn() && existing().updatedByUid == request.auth.uid) ||
         isAdmin()

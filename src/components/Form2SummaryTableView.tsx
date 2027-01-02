@@ -1,10 +1,24 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Check, Download, Lock, Printer, Save } from 'lucide-react';
+import {
+  AlertCircle,
+  Check,
+  Download,
+  Info,
+  Lock,
+  Pencil,
+  Plus,
+  Printer,
+  Save,
+  X,
+} from 'lucide-react';
 import {
   buildForm2DailyRow,
   ER_CAMPAIGN_DAYS,
+  ER_SHIFTS,
+  ErCampaignDay,
   ErShiftReport,
   ErSummaryNote,
+  ShiftCode,
 } from '../types/erReport';
 import { exportForm2ToCsv } from '../lib/erCsvExport';
 import { HOSPITAL_LOGO_URL } from '../lib/assets';
@@ -16,6 +30,8 @@ interface Form2SummaryTableViewProps {
   isSignedIn: boolean;
   onRequestSignIn: () => void;
   onSaveRemarks: (remarks: string) => Promise<void>;
+  onEditShift: (day: number, shiftCode: ShiftCode) => void;
+  onOpenNewCase: () => void;
 }
 
 function displayVal(val: number, showZero = false) {
@@ -30,10 +46,14 @@ export function Form2SummaryTableView({
   isSignedIn,
   onRequestSignIn,
   onSaveRemarks,
+  onEditShift,
+  onOpenNewCase,
 }: Form2SummaryTableViewProps) {
   const [remarks, setRemarks] = useState(summaryNote?.remarks || '');
   const [savingRemarks, setSavingRemarks] = useState(false);
   const [savedNotice, setSavedNotice] = useState(false);
+  const [remarksError, setRemarksError] = useState<string | null>(null);
+  const [selectedDay, setSelectedDay] = useState<ErCampaignDay | null>(null);
 
   useEffect(() => {
     setRemarks(summaryNote?.remarks || '');
@@ -92,10 +112,15 @@ export function Form2SummaryTableView({
   const handleSaveRemarks = async () => {
     setSavingRemarks(true);
     setSavedNotice(false);
+    setRemarksError(null);
     try {
       await onSaveRemarks(remarks);
       setSavedNotice(true);
       setTimeout(() => setSavedNotice(false), 3000);
+    } catch (err) {
+      setRemarksError(
+        err instanceof Error ? err.message : 'ไม่สามารถบันทึกหมายเหตุได้ กรุณาลองใหม่อีกครั้ง',
+      );
     } finally {
       setSavingRemarks(false);
     }
@@ -110,10 +135,26 @@ export function Form2SummaryTableView({
             ตารางที่ 2 · ตารางสรุปยอดรายวัน โรงพยาบาลบุรีรัมย์
           </h1>
           <p className="text-sm text-slate-500 mt-0.5">
-            คำนวณยอดสะสมอัตโนมัติจากตารางที่ 1 แยกตามพื้นที่ (อำเภอเมือง/Refer), เวร (ด/ช/บ), สถานะ และพาหนะ
+            คำนวณยอดสะสมอัตโนมัติจากตารางที่ 1 — คลิกที่ช่องเวร (ด/ช/บ) หรือวันที่เพื่อลง/แก้ไขข้อมูลได้ทันที
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setSelectedDay(ER_CAMPAIGN_DAYS[0])}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium text-blue-700 bg-blue-50 border border-blue-200 hover:bg-blue-100 rounded-lg transition-colors whitespace-nowrap cursor-pointer"
+          >
+            <Pencil className="w-3.5 h-3.5" />
+            ลงข้อมูลรายเวร (ด/ช/บ)
+          </button>
+          <button
+            type="button"
+            onClick={onOpenNewCase}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium text-white bg-blue-700 hover:bg-blue-800 rounded-lg transition-colors whitespace-nowrap cursor-pointer"
+          >
+            <Plus className="w-3.5 h-3.5" />
+            บันทึกผู้ป่วย (+1 ราย)
+          </button>
           <button
             type="button"
             onClick={() => exportForm2ToCsv(shiftMap, remarks)}
@@ -125,12 +166,23 @@ export function Form2SummaryTableView({
           <button
             type="button"
             onClick={() => window.print()}
-            className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-medium text-white bg-blue-700 hover:bg-blue-800 rounded-lg transition-colors whitespace-nowrap cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg transition-colors whitespace-nowrap cursor-pointer"
           >
             <Printer className="w-3.5 h-3.5" />
-            พิมพ์ตารางสรุปยอด (A4)
+            พิมพ์ตาราง (A4)
           </button>
         </div>
+      </div>
+
+      {/* Helpful usage banner (screen only) */}
+      <div className="flex items-start gap-2.5 px-4 py-3 bg-sky-50 border border-sky-200 rounded-lg text-xs text-sky-900 no-print">
+        <Info className="w-4 h-4 text-sky-700 shrink-0 mt-0.5" />
+        <p className="leading-relaxed">
+          ช่องตัวเลขในตารางที่ 2 เป็นยอดสรุปรายวันซึ่งคำนวณอัตโนมัติจากข้อมูลรายเวรและทะเบียนรายเคส{' '}
+          <strong className="font-semibold">
+            หากต้องการกรอกหรือแก้ไขตัวเลข สามารถคลิกที่ช่องเวร ด / ช / บ หรือคลิกที่แถววันที่ในตารางนี้ได้ทันที
+          </strong>
+        </p>
       </div>
 
       {/* Official Form 2 Sheet */}
@@ -208,10 +260,15 @@ export function Form2SummaryTableView({
                 {dailyRows.map((row) => (
                   <tr
                     key={row.day.dateCode}
-                    className="border-b border-slate-200 hover:bg-slate-50 transition-colors text-sm"
+                    onClick={() => setSelectedDay(row.day)}
+                    title={`คลิกเพื่อเลือกเวรและลงข้อมูลวันที่ ${row.day.form2Label}`}
+                    className="border-b border-slate-200 hover:bg-blue-50/40 transition-colors text-sm cursor-pointer group"
                   >
                     <td className="py-2.5 px-3 border-r border-slate-300 text-center font-mono tabular-nums font-medium text-slate-900 whitespace-nowrap">
-                      {row.day.form2Label}
+                      <span className="inline-flex items-center gap-1.5">
+                        {row.day.form2Label}
+                        <Pencil className="w-3 h-3 text-blue-600 opacity-0 group-hover:opacity-100 transition-opacity no-print" />
+                      </span>
                     </td>
                     <td className="py-2.5 px-2 border-r border-slate-300 text-center font-mono tabular-nums text-slate-800">
                       {displayVal(row.mueangCount)}
@@ -222,13 +279,34 @@ export function Form2SummaryTableView({
                     <td className="py-2.5 px-2 border-r border-slate-300 text-center font-mono tabular-nums font-semibold text-slate-900 bg-slate-50/70">
                       {displayVal(row.injuredTotal, true)}
                     </td>
-                    <td className="py-2.5 px-2 border-r border-slate-300 text-center font-mono tabular-nums text-slate-800">
+                    <td
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onEditShift(row.day.day, 'D');
+                      }}
+                      title={`คลิกเพื่อกรอก/แก้ไขยอดเวรดึก (ด) วันที่ ${row.day.form2Label}`}
+                      className="py-2.5 px-2 border-r border-slate-300 text-center font-mono tabular-nums text-slate-800 hover:bg-blue-100/80 hover:text-blue-900 transition-colors"
+                    >
                       {displayVal(row.shiftD)}
                     </td>
-                    <td className="py-2.5 px-2 border-r border-slate-300 text-center font-mono tabular-nums text-slate-800">
+                    <td
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onEditShift(row.day.day, 'M');
+                      }}
+                      title={`คลิกเพื่อกรอก/แก้ไขยอดเวรเช้า (ช) วันที่ ${row.day.form2Label}`}
+                      className="py-2.5 px-2 border-r border-slate-300 text-center font-mono tabular-nums text-slate-800 hover:bg-blue-100/80 hover:text-blue-900 transition-colors"
+                    >
                       {displayVal(row.shiftM)}
                     </td>
-                    <td className="py-2.5 px-2 border-r border-slate-300 text-center font-mono tabular-nums text-slate-800">
+                    <td
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onEditShift(row.day.day, 'A');
+                      }}
+                      title={`คลิกเพื่อกรอก/แก้ไขยอดเวรบ่าย (บ) วันที่ ${row.day.form2Label}`}
+                      className="py-2.5 px-2 border-r border-slate-300 text-center font-mono tabular-nums text-slate-800 hover:bg-blue-100/80 hover:text-blue-900 transition-colors"
+                    >
                       {displayVal(row.shiftA)}
                     </td>
                     <td className="py-2.5 px-2 border-r border-slate-300 text-center font-mono tabular-nums font-semibold text-slate-900 bg-slate-50/70">
@@ -376,7 +454,10 @@ export function Form2SummaryTableView({
           <textarea
             id="form2-remarks"
             value={remarks}
-            onChange={(e) => setRemarks(e.target.value)}
+            onChange={(e) => {
+              setRemarks(e.target.value);
+              if (remarksError) setRemarksError(null);
+            }}
             readOnly={!isSignedIn}
             maxLength={1000}
             rows={3}
@@ -391,11 +472,126 @@ export function Form2SummaryTableView({
                 : 'bg-slate-50/70 text-slate-600 cursor-default focus:outline-none'
             }`}
           />
+          {remarksError && (
+            <div className="flex items-start gap-2 px-3 py-2 bg-red-50 border border-red-200 rounded-lg text-xs text-red-700 no-print">
+              <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+              <span>{remarksError}</span>
+            </div>
+          )}
           <p className="hidden print:block text-sm text-slate-800 whitespace-pre-wrap min-h-[48px]">
             {remarks || '-'}
           </p>
         </div>
       </div>
+
+      {/* Day & Shift Picker Modal when clicking a date row or "ลงข้อมูลรายเวร" */}
+      {selectedDay && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/45 p-4 no-print"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="form2-day-picker-title"
+          onClick={() => setSelectedDay(null)}
+        >
+          <div
+            className="bg-white border border-slate-200 rounded-xl w-full max-w-md shadow-xl overflow-hidden"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="px-5 py-4 border-b border-slate-200 flex items-center justify-between gap-3">
+              <div>
+                <h3 id="form2-day-picker-title" className="text-base font-bold text-slate-900">
+                  เลือกลงข้อมูลเข้าตารางที่ 2
+                </h3>
+                <p className="text-xs text-slate-500 mt-0.5">
+                  เลือกวันที่และเวรที่ต้องการบันทึก (ระบบจะรวมยอดเข้าตารางที่ 2 ให้อัตโนมัติ)
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setSelectedDay(null)}
+                aria-label="ปิดหน้าต่าง"
+                className="p-1.5 text-slate-400 hover:text-slate-700 rounded-lg cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="p-5 space-y-4">
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-2">
+                  เลือกวันที่
+                </label>
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
+                  {ER_CAMPAIGN_DAYS.map((day) => {
+                    const active = day.day === selectedDay.day;
+                    return (
+                      <button
+                        key={day.dateCode}
+                        type="button"
+                        onClick={() => setSelectedDay(day)}
+                        className={`px-2.5 py-1.5 text-xs font-medium rounded-lg border transition-colors cursor-pointer ${
+                          active
+                            ? 'bg-slate-900 text-white border-slate-900'
+                            : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
+                        }`}
+                      >
+                        {day.form2Label}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-2">
+                  เลือกเวรเพื่อกรอกหรือแก้ไขยอด ({selectedDay.form1Label})
+                </label>
+                <div className="grid grid-cols-1 gap-2">
+                  {ER_SHIFTS.map((shift) => (
+                    <button
+                      key={shift.code}
+                      type="button"
+                      onClick={() => {
+                        const targetDay = selectedDay.day;
+                        setSelectedDay(null);
+                        onEditShift(targetDay, shift.code);
+                      }}
+                      className="flex items-center justify-between px-3.5 py-2.5 text-left bg-slate-50 hover:bg-blue-50 border border-slate-200 hover:border-blue-300 rounded-lg transition-colors cursor-pointer"
+                    >
+                      <div>
+                        <span className="text-sm font-semibold text-slate-900">
+                          {shift.fullLabel} ({shift.shortLabel})
+                        </span>
+                        <span className="block text-xs text-slate-500 tabular-nums">
+                          เวลาปฏิบัติงาน {shift.hours}
+                        </span>
+                      </div>
+                      <span className="inline-flex items-center gap-1 text-xs font-medium text-blue-700">
+                        <Pencil className="w-3.5 h-3.5" />
+                        ลง/แก้ไขยอด
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="pt-3 border-t border-slate-200">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSelectedDay(null);
+                    onOpenNewCase();
+                  }}
+                  className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 text-xs font-semibold text-white bg-blue-700 hover:bg-blue-800 rounded-lg transition-colors cursor-pointer"
+                >
+                  <Plus className="w-4 h-4" />
+                  หรือบันทึกผู้ป่วยรายใหม่ทีละราย (+1 ราย)
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

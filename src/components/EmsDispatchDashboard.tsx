@@ -17,6 +17,7 @@ import {
   Clock,
   Download,
   FileDown,
+  FileImage,
   Flame,
   HeartPulse,
   LayoutDashboard,
@@ -43,6 +44,7 @@ interface EmsDispatchDashboardProps {
   loading: boolean;
   onEditShift: (day: number, shiftCode: ShiftCode) => void;
   onSwitchToTable: () => void;
+  onOpenSampleImport?: () => void;
 }
 
 const AREA_COLORS = ['#1D4ED8', '#0EA5E9'];
@@ -82,6 +84,7 @@ export function EmsDispatchDashboard({
   loading,
   onEditShift,
   onSwitchToTable,
+  onOpenSampleImport,
 }: EmsDispatchDashboardProps) {
   const [pdfOrientation, setPdfOrientation] = useState<PdfOrientation>('portrait');
   const [exportingPdf, setExportingPdf] = useState(false);
@@ -314,14 +317,26 @@ export function EmsDispatchDashboard({
               </div>
             </div>
 
-            <button
-              type="button"
-              onClick={() => onEditShift(1, 'M')}
-              className="no-print inline-flex items-center justify-center gap-2 px-4 py-2.5 text-sm font-semibold text-blue-950 bg-amber-300 hover:bg-amber-200 rounded-xl transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-            >
-              <Pencil className="w-4 h-4" />
-              บันทึกข้อมูลเวร (ช / ด / บ)
-            </button>
+            <div className="flex flex-wrap items-center gap-2 shrink-0 no-print">
+              {onOpenSampleImport && (
+                <button
+                  type="button"
+                  onClick={onOpenSampleImport}
+                  className="inline-flex items-center justify-center gap-2 px-3.5 py-2.5 text-xs sm:text-sm font-semibold text-white bg-white/15 hover:bg-white/25 border border-white/25 rounded-xl transition-colors whitespace-nowrap cursor-pointer"
+                >
+                  <FileImage className="w-4 h-4" />
+                  นำเข้าข้อมูลจากภาพฟอร์ม 12 แผ่น (35 ราย)
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => onEditShift(1, 'M')}
+                className="inline-flex items-center justify-center gap-2 px-4 py-2.5 text-sm font-semibold text-blue-950 bg-amber-300 hover:bg-amber-200 rounded-xl transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              >
+                <Pencil className="w-4 h-4" />
+                บันทึกข้อมูลเวร (ช / ด / บ)
+              </button>
+            </div>
           </div>
         </div>
 

@@ -1,4 +1,4 @@
-import { Download, LayoutDashboard, Pencil, Printer, Table2 } from 'lucide-react';
+import { Download, FileImage, LayoutDashboard, Pencil, Printer, Table2 } from 'lucide-react';
 import { ER_CAMPAIGN_DAYS, getShiftId, ShiftCode } from '../types/erReport';
 import {
   computeEmsCallStatTotal,
@@ -19,6 +19,7 @@ interface EmsDispatchTableViewProps {
   loading: boolean;
   onEditShift: (day: number, shiftCode: ShiftCode) => void;
   onSwitchToDashboard?: () => void;
+  onOpenSampleImport?: () => void;
 }
 
 function renderVal(val: number, emphasize = false) {
@@ -33,6 +34,7 @@ export function EmsDispatchTableView({
   loading,
   onEditShift,
   onSwitchToDashboard,
+  onOpenSampleImport,
 }: EmsDispatchTableViewProps) {
   const shiftColumns = ER_CAMPAIGN_DAYS.flatMap((day) =>
     EMS_PAPER_SHIFTS.map((shift) => {
@@ -137,6 +139,16 @@ export function EmsDispatchTableView({
             <Printer className="w-3.5 h-3.5" />
             พิมพ์ตาราง 1669 (A4)
           </button>
+          {onOpenSampleImport && (
+            <button
+              type="button"
+              onClick={onOpenSampleImport}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium text-blue-700 bg-blue-50 border border-blue-200 hover:bg-blue-100 rounded-lg transition-colors whitespace-nowrap cursor-pointer"
+            >
+              <FileImage className="w-3.5 h-3.5" />
+              นำเข้าจากภาพฟอร์ม 12 แผ่น (35 ราย)
+            </button>
+          )}
           <button
             type="button"
             onClick={() => onEditShift(1, 'M')}

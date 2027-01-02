@@ -29,16 +29,25 @@ import { PatientCaseModal } from './components/PatientCaseModal';
 import { EmsDispatchDashboard } from './components/EmsDispatchDashboard';
 import { EmsDispatchTableView } from './components/EmsDispatchTableView';
 import { EmsDispatchEditModal } from './components/EmsDispatchEditModal';
+import { SampleFormImportModal } from './components/SampleFormImportModal';
 import { useErCampaignData } from './hooks/useErCampaignData';
 import { useEmsDispatchData } from './hooks/useEmsDispatchData';
 import { HOSPITAL_LOGO_URL } from './lib/assets';
+import {
+  buildCaseInputsFromSelectedSheets,
+  buildEmsDeltasFromSelectedSheets,
+} from './data/samplePaperFormCases';
 import {
   createEmptyShiftCounts,
   getErDateCodeForDay,
   getShiftId,
   ShiftCode,
 } from './types/erReport';
-import { createEmptyEmsDispatchCounts } from './types/emsDispatch';
+import {
+  createEmptyEmsDispatchCounts,
+  EMS_COUNT_KEYS,
+  EmsDispatchCounts,
+} from './types/emsDispatch';
 
 type ActiveTab =
   | 'combined'
@@ -82,6 +91,7 @@ const TAB_BREADCRUMB: Record<ActiveTab, string> = {
 
 type PendingAuthAction =
   | { type: 'newCase' }
+  | { type: 'sampleImport' }
   | { type: 'editShift'; day: number; shiftCode: ShiftCode }
   | { type: 'editEmsDispatch'; day: number; shiftCode: ShiftCode }
   | null;
@@ -104,6 +114,7 @@ function WorkspaceApp() {
   const [emsViewMode, setEmsViewMode] = useState<'dashboard' | 'table'>('dashboard');
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [caseModalOpen, setCaseModalOpen] = useState(false);
+  const [sampleImportModalOpen, setSampleImportModalOpen] = useState(false);
   const [signInModalOpen, setSignInModalOpen] = useState(false);
   const [signInActionDesc, setSignInActionDesc] = useState<string | null>(null);
   const [pendingAction, setPendingAction] = useState<PendingAuthAction>(null);
@@ -135,6 +146,8 @@ function WorkspaceApp() {
       setPendingAction(null);
       if (action.type === 'newCase') {
         setCaseModalOpen(true);
+      } else if (action.type === 'sampleImport') {
+        setSampleImportModalOpen(true);
       } else if (action.type === 'editShift') {
         setEditingShift({ day: action.day, shiftCode: action.shiftCode });
       } else if (action.type === 'editEmsDispatch') {
@@ -155,6 +168,16 @@ function WorkspaceApp() {
       return;
     }
     setCaseModalOpen(true);
+  };
+
+  const handleOpenSampleImport = () => {
+    if (!user) {
+      openSignInPrompt('นำเข้าข้อมูลจากภาพแบบฟอร์มทั้ง 12 แผ่น (29–30 ธ.ค. 2569 · 35 ราย)', {
+        type: 'sampleImport',
+      });
+      return;
+    }
+    setSampleImportModalOpen(true);
   };
 
   const handleEditShift = (day: number, shiftCode: ShiftCode) => {
@@ -477,6 +500,8 @@ function WorkspaceApp() {
                 await saveSummaryRemarks(remarks);
                 showToast('บันทึกหมายเหตุตารางสรุปยอดแล้ว');
               }}
+              onEditShift={handleEditShift}
+              onOpenNewCase={handleOpenNewCase}
             />
           )}
 
@@ -487,6 +512,7 @@ function WorkspaceApp() {
                 loading={loadingDispatch}
                 onEditShift={handleEditEmsDispatch}
                 onSwitchToTable={() => setEmsViewMode('table')}
+                onOpenSampleImport={handleOpenSampleImport}
               />
             ) : (
               <EmsDispatchTableView
@@ -494,6 +520,7 @@ function WorkspaceApp() {
                 loading={loadingDispatch}
                 onEditShift={handleEditEmsDispatch}
                 onSwitchToDashboard={() => setEmsViewMode('dashboard')}
+                onOpenSampleImport={handleOpenSampleImport}
               />
             ))}
 
@@ -508,6 +535,7 @@ function WorkspaceApp() {
               isAdmin={isAdmin}
               loading={loading}
               onOpenNewCase={handleOpenNewCase}
+              onOpenSampleImport={handleOpenSampleImport}
               onDeleteCase={async (item) => {
                 if (!user) {
                   openSignInPrompt('ลบเคสผู้ป่วย');
@@ -591,6 +619,43 @@ function WorkspaceApp() {
           await saveEmsDispatchShift(day, shiftCode, input);
           showToast(
             'บันทึกข้อมูลสรุปงานบริการการแพทย์ฉุกเฉินและศูนย์รับแจ้งเหตุและสั่งการ โรงพยาบาลบุรีรัมย์เรียบร้อยแล้ว',
+          );
+        }}
+      />
+
+      <SampleFormImportModal
+        open={sampleImportModalOpen}
+        onClose={() => setSampleImportModalOpen(false)}
+        onImport={async (selectedSheetIds, syncEmsDispatch, onProgress) => {
+          const caseInputs = buildCaseInputsFromSelectedSheets(selectedSheetIds);
+          const total = caseInputs.length;
+          onProgress(0, total);
+          for (let i = 0; i < caseInputs.length; i += 1) {
+            await addPatientCase(caseInputs[i]);
+            onProgress(i + 1, total);
+          }
+
+          if (syncEmsDispatch) {
+            const emsDeltas = buildEmsDeltasFromSelectedSheets(selectedSheetIds);
+            for (const entry of emsDeltas) {
+              const targetId = getShiftId(getErDateCodeForDay(entry.campaignDay), entry.shiftCode);
+              const existing = dispatchMap.get(targetId);
+              const baseCounts = existing || createEmptyEmsDispatchCounts();
+              const mergedCounts: EmsDispatchCounts = { ...baseCounts };
+              for (const key of EMS_COUNT_KEYS) {
+                mergedCounts[key] = Math.min(999, (baseCounts[key] || 0) + (entry.delta[key] || 0));
+              }
+              await saveEmsDispatchShift(entry.campaignDay, entry.shiftCode, {
+                ...mergedCounts,
+                summarizerName: existing?.summarizerName || entry.summarizerLabel,
+              });
+            }
+          }
+
+          showToast(
+            syncEmsDispatch
+              ? `นำเข้าข้อมูล ${total} ราย และอัปเดตสรุปงานบริการการแพทย์ฉุกเฉิน 1669 + ตาราง ER เรียบร้อยแล้ว`
+              : `นำเข้าข้อมูล ${total} รายเข้าทะเบียนรายเคส ตารางที่ 1 และตารางที่ 2 เรียบร้อยแล้ว`,
           );
         }}
       />

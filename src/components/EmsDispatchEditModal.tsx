@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Save, X } from 'lucide-react';
+import { AlertCircle, Save, X } from 'lucide-react';
 import { ER_CAMPAIGN_DAYS, ShiftCode } from '../types/erReport';
 import {
   computeEmsCallStatTotal,
@@ -63,11 +63,13 @@ export function EmsDispatchEditModal({
   const [counts, setCounts] = useState<EmsDispatchCounts>(createEmptyEmsDispatchCounts());
   const [summarizerName, setSummarizerName] = useState('');
   const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
 
   useEffect(() => {
     if (open) {
       setCounts({ ...initialCounts });
       setSummarizerName(initialSummarizerName || '');
+      setSaveError(null);
     }
   }, [open, initialCounts, initialSummarizerName, campaignDay, shiftCode]);
 
@@ -87,12 +89,19 @@ export function EmsDispatchEditModal({
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setSaving(true);
+    setSaveError(null);
     try {
       await onSave(campaignDay, shiftCode, {
         ...sanitizeEmsDispatchCounts(counts),
         summarizerName: summarizerName.trim(),
       });
       onClose();
+    } catch (err) {
+      setSaveError(
+        err instanceof Error
+          ? err.message
+          : 'ไม่สามารถบันทึกข้อมูลประจำเวรได้ กรุณาตรวจสอบสิทธิ์การเข้าสู่ระบบแล้วลองใหม่',
+      );
     } finally {
       setSaving(false);
     }
@@ -301,6 +310,13 @@ export function EmsDispatchEditModal({
               className="w-full sm:w-80 h-10 px-3 text-sm bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-600/20 focus:border-blue-600"
             />
           </div>
+
+          {saveError && (
+            <div className="flex items-start gap-2 px-3.5 py-2.5 bg-red-50 border border-red-200 rounded-lg text-xs text-red-700">
+              <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+              <span>{saveError}</span>
+            </div>
+          )}
 
           <div className="pt-4 border-t border-slate-200 flex items-center justify-end gap-3">
             <button

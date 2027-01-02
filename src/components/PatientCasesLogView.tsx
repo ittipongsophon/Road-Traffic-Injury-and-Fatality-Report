@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Plus, Trash2 } from 'lucide-react';
+import { FileImage, Plus, Trash2 } from 'lucide-react';
 import {
   ALCOHOL_LABELS,
   DETAILED_VEHICLE_LABELS,
@@ -24,6 +24,7 @@ interface PatientCasesLogViewProps {
   isAdmin: boolean;
   loading: boolean;
   onOpenNewCase: () => void;
+  onOpenSampleImport?: () => void;
   onDeleteCase: (patientCase: ErPatientCase) => Promise<void>;
 }
 
@@ -33,6 +34,7 @@ export function PatientCasesLogView({
   isAdmin,
   loading,
   onOpenNewCase,
+  onOpenSampleImport,
   onDeleteCase,
 }: PatientCasesLogViewProps) {
   const [dayFilter, setDayFilter] = useState<number | 'all'>('all');
@@ -68,14 +70,26 @@ export function PatientCasesLogView({
           </p>
         </div>
 
-        <button
-          type="button"
-          onClick={onOpenNewCase}
-          className="inline-flex items-center gap-2 px-4 py-2 text-sm font-medium text-white bg-blue-700 hover:bg-blue-800 rounded-lg transition-colors whitespace-nowrap cursor-pointer"
-        >
-          <Plus className="w-4 h-4" />
-          บันทึกผู้ป่วย (+1 ราย)
-        </button>
+        <div className="flex flex-wrap items-center gap-2">
+          {onOpenSampleImport && (
+            <button
+              type="button"
+              onClick={onOpenSampleImport}
+              className="inline-flex items-center gap-2 px-3.5 py-2 text-xs font-medium text-blue-700 bg-blue-50 border border-blue-200 hover:bg-blue-100 rounded-lg transition-colors whitespace-nowrap cursor-pointer"
+            >
+              <FileImage className="w-4 h-4" />
+              นำเข้าจากภาพฟอร์ม 12 แผ่น (35 ราย)
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={onOpenNewCase}
+            className="inline-flex items-center gap-2 px-4 py-2 text-sm font-medium text-white bg-blue-700 hover:bg-blue-800 rounded-lg transition-colors whitespace-nowrap cursor-pointer"
+          >
+            <Plus className="w-4 h-4" />
+            บันทึกผู้ป่วย (+1 ราย)
+          </button>
+        </div>
       </div>
 
       {/* Filters */}

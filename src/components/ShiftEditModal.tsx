@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { X } from 'lucide-react';
+import { AlertCircle, X } from 'lucide-react';
 import {
   createEmptyShiftCounts,
   ER_CAMPAIGN_DAYS,
@@ -53,10 +53,12 @@ export function ShiftEditModal({
 }: ShiftEditModalProps) {
   const [counts, setCounts] = useState<ShiftCounts>(createEmptyShiftCounts());
   const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
 
   useEffect(() => {
     if (open) {
       setCounts({ ...initialCounts });
+      setSaveError(null);
     }
   }, [open, initialCounts]);
 
@@ -78,9 +80,16 @@ export function ShiftEditModal({
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setSaving(true);
+    setSaveError(null);
     try {
       await onSave(campaignDay, shiftCode, counts);
       onClose();
+    } catch (err) {
+      setSaveError(
+        err instanceof Error
+          ? err.message
+          : 'ไม่สามารถบันทึกยอดประจำเวรได้ กรุณาตรวจสอบสิทธิ์การเข้าสู่ระบบแล้วลองใหม่',
+      );
     } finally {
       setSaving(false);
     }
@@ -338,6 +347,13 @@ export function ShiftEditModal({
               </div>
             </div>
           </div>
+
+          {saveError && (
+            <div className="flex items-start gap-2 px-3.5 py-2.5 bg-red-50 border border-red-200 rounded-lg text-xs text-red-700">
+              <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+              <span>{saveError}</span>
+            </div>
+          )}
 
           <div className="pt-4 border-t border-slate-200 flex items-center justify-end gap-3">
             <button
